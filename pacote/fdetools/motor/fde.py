@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """CLI do fdetools: ações, decisões e squads do projeto."""
 import argparse
+import os
 import re
 import sys
 from datetime import date, timedelta
@@ -115,6 +116,8 @@ def cmd_resumo(a):
 
 def cmd_sessao(a):
     """Chamado pelo hook SessionStart: o que for impresso entra no contexto."""
+    if os.environ.get("FDE_AGENTE"):
+        return  # o motor já põe as regras no pedido de cada agente
     print((BASE / "regras.md").read_text(encoding="utf-8"))
     print("# Situação do projeto\n")
     a.hoje = None

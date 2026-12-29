@@ -28,6 +28,9 @@ def carregar(pasta_squad, pasta_agentes):
     if problemas:
         raise Erro(f"A squad '{pasta_squad.name}' tem problemas:\n" + "\n".join(f"  - {p}" for p in problemas))
     d.setdefault("codigo", "opcional")
+    for p in d["passos"]:
+        if "agente" in p:  # o texto vai junto: editar a squad não muda execuções em curso
+            p["instrucao"] = (pasta_squad / "passos" / f"{p['id']}.md").read_text(encoding="utf-8")
     return d
 
 

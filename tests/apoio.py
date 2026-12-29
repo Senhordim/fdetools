@@ -20,6 +20,35 @@ class ComWorkspace(unittest.TestCase):
         self.registros = self.base / "registros"
         self.env = {k: v for k, v in os.environ.items() if not k.startswith("FDE_")}
 
+    def claude_falso(self, roteiro=None):
+        """Põe o dublê no PATH e devolve a pasta em que ele registra as chamadas."""
+        falso = self.raiz.parent / (self.raiz.name + "-falso")
+        self.addCleanup(shutil.rmtree, falso, True)
+        (falso / "bin").mkdir(parents=True)
+        executavel = falso / "bin/claude"
+        executavel.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{REPO / "tests/claude_falso.py"}" "$@"\n')
+        executavel.chmod(0o755)
+        self.falso = falso
+        self.roteiro(roteiro or {})
+        self.env.update(PATH=f"{falso / 'bin'}:{self.env['PATH']}", FDE_FALSO=str(falso))
+
+    def roteiro(self, r):
+        (self.falso / "roteiro.json").write_text(json.dumps(r))
+
+    def chamadas(self, passo=None):
+        achadas = {p.stem: json.loads(p.read_text()) for p in (self.falso / "chamadas").glob("*.json")}
+        return achadas if passo is None else [achadas[k] for k in sorted(achadas) if k.rsplit("-", 1)[0] == passo]
+
+    def squad(self, slug, passos, **campos):
+        """Instala uma squad de teste; as instruções são geradas a partir dos ids."""
+        pasta = self.base / "squads" / slug
+        (pasta / "passos").mkdir(parents=True)
+        for p in passos:
+            if "agente" in p:
+                (pasta / "passos" / f"{p['id']}.md").write_text(f"INSTRUCAO {p['id']}")
+        (pasta / "squad.json").write_text(json.dumps(
+            {"nome": slug, "descricao": "d", "entrada": "?", "limite_usd": 5, "passos": passos, **campos}))
+
     def fde(self, *args, ok=True):
         r = subprocess.run([sys.executable, str(self.base / "motor/fde.py"), *args],
                            capture_output=True, text=True, env=self.env, cwd=self.raiz)
