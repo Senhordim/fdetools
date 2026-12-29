@@ -36,9 +36,10 @@ export async function update(destino) {
   criarRegistros(destino);
   gravarIgnorados(destino, manifesto.modo);
   if (manifesto.modo === 'privado') excluirDoGit(destino, true);
-  gravarConfig(destino, manifesto.modo, mesclar(desmesclar(config)));
+  const mescla = mesclar(desmesclar(config, manifesto.config));
+  gravarConfig(destino, manifesto.modo, mescla.config);
   gravarManifesto(destino, {
-    versao: VERSAO, modo: manifesto.modo,
+    versao: VERSAO, modo: manifesto.modo, config: mescla.postos,
     arquivos: Object.fromEntries([...pacote].map(([rel, c]) => [rel, hash(c)])),
   });
 

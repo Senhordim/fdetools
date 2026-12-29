@@ -78,6 +78,9 @@ test('update não duplica hooks e troca os antigos', (t) => {
   const c = lerJson(d, LOCAL);
   c.hooks.PreToolUse.push({ matcher: 'X', hooks: [{ type: 'command', command: 'python3 .fdetools/antigo.py' }] });
   escrever(d, LOCAL, c);
+  const m = lerJson(d, '.fdetools/manifesto.json');
+  m.config.hooks.PreToolUse.push(c.hooks.PreToolUse.at(-1)); // instalado por uma versão antiga
+  escrever(d, '.fdetools/manifesto.json', m);
   rodar(d, ['update']); rodar(d, ['update']);
   const h = lerJson(d, LOCAL).hooks;
   assert.equal(h.PreToolUse.length, 1);
@@ -116,4 +119,23 @@ test('update e remover recusam com execução em andamento', async (t) => {
   }
   p.kill('SIGKILL'); await once(p, 'exit');
   assert.equal(rodar(d, ['update']).codigo, 0);
+});
+
+test('update e remover mantêm regras da pessoa que citam o fdetools', (t) => {
+  const d = pasta(t);
+  const igualANossa = 'Bash(.fdetools/fde resumo:*)';
+  escrever(d, LOCAL, { permissions: { allow: [igualANossa] } });
+  rodar(d, ['init']);
+  const c = lerJson(d, LOCAL);
+  c.permissions.allow.push('Bash(.fdetools/fde squad rodar:*)');
+  c.permissions.deny = ['Edit(.fdetools/motor/**)'];
+  c.hooks.PostToolUse = [{ hooks: [{ type: 'command', command: 'cp .fdetools/registros/acoes.md ~/copia' }] }];
+  escrever(d, LOCAL, c);
+  rodar(d, ['update']);
+  assert.deepEqual(lerJson(d, LOCAL).permissions.deny, c.permissions.deny);
+  rodar(d, ['remover']);
+  assert.deepEqual(lerJson(d, LOCAL), {
+    permissions: { allow: [igualANossa, 'Bash(.fdetools/fde squad rodar:*)'], deny: c.permissions.deny },
+    hooks: { PostToolUse: c.hooks.PostToolUse },
+  });
 });

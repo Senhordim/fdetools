@@ -70,6 +70,14 @@ class TestExecucoes(ComWorkspace):
                   f"cat a >> {e}", f"cat {e} && mv a {e}", f"cat $(rm {e})", f"cat x | tee {e}"):
             self.assertEqual(self.guarda("Bash", command=c), "deny", c)
 
+    def test_caminho_relativo_para_execucoes(self):
+        for c in ("cd .fdetools && sed -i s/a/b/ execucoes/e/estado.json", f"cd '{self.base}' && rm execucoes/e/estado.json"):
+            self.assertEqual(self.guarda("Bash", command=c), "deny", c)
+        for c in ("echo x > execucoes/e/estado.json", "python3 -c \"open('execucoes/e/estado.json','w')\"", "cd execucoes/e && rm estado.json"):
+            self.assertEqual(self.guarda("Bash", command=c, cwd=self.base), "deny", c)
+        for c in ("cat execucoes/e/estado.json", "echo x > registros/a.md", "cat execucoes/e/a.md; echo ---; ls execucoes"):
+            self.assertIsNone(self.guarda("Bash", command=c, cwd=self.base), c)
+
     def test_bash_de_dentro_da_pasta_de_execucoes(self):
         dentro = self.base / "execucoes/e"; dentro.mkdir(parents=True)
         self.assertEqual(self.guarda("Bash", command="echo x > estado.json", cwd=dentro), "deny")

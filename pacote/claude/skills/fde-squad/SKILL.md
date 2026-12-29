@@ -11,14 +11,22 @@ Comece por `.fdetools/fde squad lista` e `.fdetools/fde squad status`. Se houver
 
 1. Escolha a squad com a pessoa. Tarefa pequena não precisa de squad: indique a skill (`/fde-escopo`, `/fde-diagnostico`, `/fde-handoff`).
 2. Junte a entrada: o pedido nas palavras da pessoa e o que ela já sabe. Logs e outros arquivos vão com `--anexo`. Não coloque segredos.
-3. Diga o limite de custo da squad e rode com o ok: `.fdetools/fde squad rodar <squad> "entrada" --anexo arquivo`. Leva minutos, então rode em segundo plano e avise quando parar.
+3. Diga o limite de custo da squad e rode com o ok: o comando abaixo. Leva minutos, então rode em segundo plano e avise quando parar.
+
+   ```bash
+   .fdetools/fde squad rodar <squad> - --anexo arquivo <<'FIM'
+   o pedido, com quantas linhas precisar
+   FIM
+   ```
+
+   O `-` com `<<'FIM'` passa o texto intacto. Entre aspas, o shell interpretaria `$` e crases de um texto colado.
 
 ## Quando parar para uma decisão
 
 1. Leia os documentos que a saída indica.
 2. Apresente em poucas linhas: a decisão, o que os documentos dizem, os pontos fracos que o revisor achou e o caminho dos arquivos. Se forem perguntas, faça-as na conversa.
 3. **Espere a resposta. Aprovar e rejeitar são decisões da pessoa:** nunca decida por ela, nem quando o resultado parecer óbvio.
-4. Registre com as palavras dela: `aprovar --resposta "..."` ou `rejeitar --motivo "..."`. Depois, `continuar`, também em segundo plano. Os dois primeiros pedem confirmação; é esperado.
+4. Registre com as palavras dela: `aprovar --resposta -` ou `rejeitar --motivo -`, também com `<<'FIM'`. Depois, `continuar`, também em segundo plano. Os dois primeiros pedem confirmação; é esperado.
 
 Falha ou limite de custo: explique o que houve e pergunte antes de continuar ou de aumentar o limite.
 

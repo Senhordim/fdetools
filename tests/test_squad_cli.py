@@ -1,4 +1,4 @@
-import json, signal, subprocess, sys, time, unittest
+import json, os, shutil, signal, subprocess, sys, time, unittest
 from apoio import ComWorkspace
 
 INV, REV = "fde-investigador", "fde-revisor"
@@ -171,17 +171,45 @@ class TestSquadCli(ComWorkspace):
         self.s("aprovar", "--anexo", str(log)); self.s("continuar")
         self.assertIn("anexos/app-2.log", self.chamadas("fim")[0]["pedido"])
 
-    def test_sigterm_interrompe_e_ensina_a_retomar(self):
+    def test_sinais_interrompem_e_ensinam_a_retomar(self):
+        for sinal in (signal.SIGTERM, signal.SIGHUP):  # SIGHUP: a pessoa fechou o terminal
+            with self.subTest(sinal):
+                self.interromper(sinal)
+
+    def interromper(self, sinal):
+        shutil.rmtree(self.falso / "chamadas", ignore_errors=True)
         self.roteiro({"escopo": [{"dormir": 30}, {}]})
         p = subprocess.Popen([sys.executable, str(self.base / "motor/fde.py"), "squad", "rodar", "t", "p"],
                              env=self.env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         limite = time.time() + 10
         while not list((self.falso / "chamadas").glob("escopo-*")) and time.time() < limite:
             time.sleep(0.02)
-        p.send_signal(signal.SIGTERM); saida = p.communicate(timeout=10)[0]
+        p.send_signal(sinal); saida = p.communicate(timeout=10)[0]
         self.assertEqual(p.returncode, 130)
         self.assertIn("squad continuar", saida); self.assertNotIn("Traceback", saida)
+        with self.assertRaises(ProcessLookupError):
+            os.kill(self.chamadas("escopo")[0]["pid"], 0)
         self.assertIn("Aprovar o escopo?", self.s("continuar"))
+        self.s("cancelar")
+
+    def test_passo_pulado_nao_trava_revisor_nem_publicacao(self):
+        self.squad("u", [{"id": "a", "agente": INV, "requer_codigo": True},
+                         {"id": "r", "agente": REV, "depende": ["a"], "revisa": "a"},
+                         {"id": "c", "checkpoint": "?", "depende": ["r"], "publica": {"a": "a.md"}}])
+        self.s("rodar", "u", "p")
+        self.assertEqual(self.chamadas("r"), [])
+        self.assertIn("foi pulado", self.s("aprovar"))
+        self.s("continuar")
+        self.assertEqual(self.estado()["situacao"], "concluida")
+
+    def test_texto_pela_entrada_padrao(self):
+        texto = "custa $HOME `x` \"y\" 'z'\nlinha 2"
+        self.s("rodar", "t", "-", entrada=texto)
+        self.assertIn(texto, self.chamadas("escopo")[0]["pedido"])
+        self.s("rejeitar", "--motivo", "-", entrada=texto); self.s("continuar")
+        self.assertIn(texto, self.chamadas("escopo")[1]["pedido"])
+        self.s("aprovar", "--resposta", "-", entrada=texto); self.s("continuar")
+        self.assertIn(texto, (self.pasta() / "ok/v1.md").read_text())
 
 
 if __name__ == "__main__":

@@ -80,12 +80,17 @@ class _Rodada:
             self.rodando[pool.submit(agente.chamar, e, p)] = p["id"]
 
     def _pular_sem_codigo(self):
-        pulados = [p for p in self._prontos("agente") if p["requer_codigo"]]
-        if not pulados or tem_codigo():
+        prontos = self._prontos("agente")
+        motivos = {p["id"]: f"{p['revisa']} foi pulado" for p in prontos
+                   if p["revisa"] and self.execucao.passo(p["revisa"])["situacao"] == "pulado"}
+        exigentes = [p["id"] for p in prontos if p["requer_codigo"]]
+        if exigentes and not tem_codigo():
+            motivos.update(dict.fromkeys(exigentes, "o projeto ainda não tem código"))
+        if not motivos:
             return False
-        for p in pulados:
-            self.execucao.passo(p["id"])["situacao"] = "pulado"
-            self.avisar(f"- {p['id']}: pulado, o projeto ainda não tem código")
+        for i, motivo in motivos.items():
+            self.execucao.passo(i)["situacao"] = "pulado"
+            self.avisar(f"- {i}: pulado, {motivo}")
         self.execucao.salvar()
         return True
 

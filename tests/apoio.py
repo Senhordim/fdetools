@@ -66,9 +66,9 @@ class ComWorkspace(unittest.TestCase):
         (pasta / "squad.json").write_text(json.dumps(
             {"nome": slug, "descricao": "d", "entrada": "?", "limite_usd": 5, "passos": passos, **campos}))
 
-    def fde(self, *args, ok=True):
+    def fde(self, *args, ok=True, entrada=None):
         r = subprocess.run([sys.executable, str(self.base / "motor/fde.py"), *args],
-                           capture_output=True, text=True, env=self.env, cwd=self.raiz)
+                           capture_output=True, text=True, env=self.env, cwd=self.raiz, input=entrada)
         self.assertEqual(r.returncode, 0 if ok else 1, r.stdout + r.stderr)
         self.assertNotIn("Traceback", r.stderr)
         return r.stdout + r.stderr

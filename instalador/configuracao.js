@@ -1,10 +1,9 @@
 // Mescla os hooks e permissões do fdetools na configuração do Claude Code.
-// Tudo o que é nosso menciona ".fdetools/"; é assim que sabemos o que retirar.
+// O manifesto guarda o que foi posto; é assim que sabemos o que retirar.
 import fs from 'node:fs';
 import path from 'node:path';
 import { ErroDeUso } from './comum.js';
 
-const MARCA = '.fdetools/';
 const LIVRES = ['resumo', 'acao', 'decisao', 'squad lista', 'squad status', 'squad validar'];
 const DA_PESSOA = ['squad aprovar', 'squad rejeitar']; // rodar e continuar seguem a regra normal: gastam dinheiro
 const regra = (c) => `Bash(.fdetools/fde ${c}:*)`;
@@ -22,39 +21,45 @@ export const NOSSA = {
   },
 };
 
-const ehNosso = (item) => JSON.stringify(item).includes(MARCA);
-
+/** Acrescenta o que é nosso. `postos` é o que faltava, para depois retirar só isso. */
 export function mesclar(config, nossa = NOSSA) {
   const c = structuredClone(config);
-  for (const secao of ['permissions', 'hooks']) {
-    for (const [chave, itens] of Object.entries(nossa[secao] ?? {})) {
-      c[secao] ??= {};
-      const atuais = (c[secao][chave] ??= []);
+  const postos = {};
+  for (const [secao, listas] of Object.entries(nossa)) {
+    for (const [chave, itens] of Object.entries(listas)) {
+      const atuais = ((c[secao] ??= {})[chave] ??= []);
       const vistos = new Set(atuais.map((i) => JSON.stringify(i)));
-      atuais.push(...structuredClone(itens.filter((i) => !vistos.has(JSON.stringify(i)))));
+      const novos = itens.filter((i) => !vistos.has(JSON.stringify(i)));
+      atuais.push(...structuredClone(novos));
+      if (novos.length) (postos[secao] ??= {})[chave] = structuredClone(novos);
     }
+  }
+  return { config: c, postos };
+}
+
+/** Retira só o que o fdetools pôs; regras da pessoa ficam, mesmo que citem o fdetools. */
+export function desmesclar(config, postos = NOSSA) {
+  const c = structuredClone(config);
+  for (const [secao, listas] of Object.entries(postos)) {
+    for (const [chave, itens] of Object.entries(listas)) {
+      if (!Array.isArray(c[secao]?.[chave])) continue;
+      c[secao][chave] = secao === 'hooks'
+        ? semHooks(c.hooks[chave], new Set(itens.flatMap((g) => g.hooks.map((h) => h.command))))
+        : c[secao][chave].filter((i) => !itens.includes(i));
+      if (!c[secao][chave].length) delete c[secao][chave];
+    }
+    if (c[secao] && !Object.keys(c[secao]).length) delete c[secao];
   }
   return c;
 }
 
-export function desmesclar(config) {
-  const c = structuredClone(config);
-  for (const secao of ['permissions', 'hooks']) {
-    let mexeu = false;
-    for (const [chave, itens] of Object.entries(c[secao] ?? {})) {
-      if (!Array.isArray(itens) || !itens.some(ehNosso)) continue;
-      mexeu = true;
-      c[secao][chave] = itens.flatMap((i) => {
-        if (!ehNosso(i)) return [i];
-        // A pessoa pode ter posto um hook dela no mesmo grupo que o nosso.
-        const dela = Array.isArray(i.hooks) ? i.hooks.filter((h) => !ehNosso(h)) : [];
-        return dela.length ? [{ ...i, hooks: dela }] : [];
-      });
-      if (!c[secao][chave].length) delete c[secao][chave];
-    }
-    if (mexeu && !Object.keys(c[secao]).length) delete c[secao];
-  }
-  return c;
+/** A pessoa pode ter posto um hook dela no mesmo grupo que o nosso. */
+function semHooks(grupos, comandos) {
+  return grupos.flatMap((g) => {
+    const dela = g.hooks?.filter((h) => !comandos.has(h.command));
+    if (!dela || dela.length === g.hooks.length) return [g];
+    return dela.length ? [{ ...g, hooks: dela }] : [];
+  });
 }
 
 export const arquivoDe = (modo) => `.claude/settings${modo === 'compartilhado' ? '' : '.local'}.json`;

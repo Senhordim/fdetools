@@ -22,7 +22,7 @@ export async function remover(destino) {
   const config = lerConfig(destino, manifesto.modo);
 
   // Os hooks saem primeiro: sem o motor, eles bloqueariam o Claude Code.
-  if (config) gravarConfig(destino, manifesto.modo, desmesclar(config));
+  if (config) gravarConfig(destino, manifesto.modo, desmesclar(config, manifesto.config));
 
   const mantidos = [];
   for (const [arquivo, instalado] of Object.entries(manifesto.arquivos)) {

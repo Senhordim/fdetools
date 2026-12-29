@@ -2,6 +2,7 @@
 import math
 import re
 import signal
+import sys
 
 from definicao import ancestrais, carregar, passo
 from execucao import TERMINADAS, Execucao
@@ -29,7 +30,7 @@ def registrar(sub):
     comando("validar", cmd_validar, "confere a definição de uma squad").add_argument("squad")
     c = comando("rodar", cmd_rodar, "começa uma execução")
     c.add_argument("squad")
-    c.add_argument("entrada")
+    c.add_argument("entrada", help="o pedido; use - para ler da entrada padrão")
     c.add_argument("--anexo", action="append", default=[])
     c.add_argument("--limite", help="limite de custo em dólares")
     comando("status", cmd_status, "passos, custo e próxima decisão", True)
@@ -41,6 +42,11 @@ def registrar(sub):
     c.add_argument("--motivo", required=True)
     c.add_argument("--passo")
     comando("cancelar", cmd_cancelar, "encerra uma execução", True)
+
+
+def _texto(valor):
+    """Com "-", lê da entrada padrão: texto colado passa intacto, sem o shell interpretar."""
+    return sys.stdin.read().strip() if valor == "-" else valor
 
 
 def _carregar(slug):
@@ -92,6 +98,7 @@ def cmd_validar(a):
 
 def cmd_rodar(a):
     d = _carregar(a.squad)
+    a.entrada = _texto(a.entrada)
     if not a.entrada.strip():
         raise Erro(f"Descreva o pedido. {d['entrada']}")
     if d["codigo"] == "obrigatorio" and not tem_codigo():
@@ -118,7 +125,8 @@ def cmd_continuar(a):
 def _seguir(e):
     def interromper(*_):
         raise KeyboardInterrupt
-    signal.signal(signal.SIGTERM, interromper)
+    for sinal in (signal.SIGTERM, signal.SIGHUP):  # SIGHUP: a pessoa fechou o terminal
+        signal.signal(sinal, interromper)
     executar(e, avisar)
     mostrar_situacao(e)
 
@@ -137,6 +145,7 @@ def _exigir_decisao(e):
 
 
 def cmd_aprovar(a):
+    a.resposta = _texto(a.resposta)
     e = _escolher(a.execucao)
     with e.trava():
         pausa, p = _exigir_decisao(e)
@@ -158,7 +167,10 @@ def cmd_aprovar(a):
             if p["aceita_resposta"]:
                 e.gravar_saida(p["id"], a.resposta or "Aprovado sem comentários.")
             for origem, nome in p["publica"].items():
-                print(f"Publicado: {e.publicar(origem, nome)}")
+                if e.passo(origem)["situacao"] == "pulado":
+                    print(f"Nada a publicar em {nome}: {origem} foi pulado.")
+                else:
+                    print(f"Publicado: {e.publicar(origem, nome)}")
         else:
             e.passo(p["id"])["ressalva"] = pausa["mensagem"] + (f"\nDecisão: {a.resposta}" if a.resposta else "")
         e.passo(p["id"])["situacao"] = "concluido"
@@ -179,6 +191,7 @@ def _candidatos(e, p):
 
 
 def cmd_rejeitar(a):
+    a.motivo = _texto(a.motivo)
     if not a.motivo.strip():
         raise Erro("Diga o motivo: é o que o agente vai usar para corrigir.")
     e = _escolher(a.execucao)

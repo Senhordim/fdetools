@@ -15,7 +15,7 @@ claude
 
 Na primeira vez, aceite a confiança na pasta, pois as travas dependem disso. Depois, comece com `/fde-inicio`.
 
-A instalação é **invisível para o git do projeto**: nada aparece em `git status`. Para versionar com a equipe, use `init --compartilhar`; nesse modo, os registros também vão para o repositório.
+A instalação é **invisível para o git do projeto**: nada aparece em `git status`. Para versionar com a equipe, use `init --compartilhar`. Nesse modo, vão para o repositório as skills, as squads e o motor; registros e execuções continuam só na sua máquina.
 
 | Comando | O que faz |
 |---|---|
@@ -69,7 +69,7 @@ Para tarefas menores, sem squad:
 - O que os agentes leem é enviado ao modelo. Confirme que o contrato do cliente permite.
 - Os agentes das squads **só leem arquivos**: não executam comandos, não testam procedimentos e não acessam a internet.
 - Na conversa, um hook pede confirmação antes de push, deploy, escrita em banco e envio por MCP. Ele também pede a sua confirmação para aprovar uma etapa e impede que o Claude altere execuções. **O hook evita enganos; não é um sandbox.**
-- O limite de custo é conferido entre passos, então o último pode ultrapassá-lo um pouco. Se o motor for morto à força, o agente em curso termina sozinho e o gasto dele não entra na conta.
+- O limite de custo é conferido entre passos, então o último pode ultrapassá-lo um pouco. Se você interromper (Ctrl+C, terminal fechado) ou um agente passar de 10 minutos, o gasto do agente em curso não entra na conta.
 
 ## Desenvolver
 

@@ -52,9 +52,9 @@ test('configuração existente é preservada', (t) => {
 test('mesclar é idempotente e desmesclar devolve o original', () => {
   const nossa = { permissions: { allow: ['Bash(.fdetools/fde resumo:*)'] }, hooks: { PreToolUse: [{ matcher: 'Bash', hooks: [{ type: 'command', command: 'x/.fdetools/motor/guarda.py' }] }] } };
   for (const minha of [{}, { a: 1 }, { permissions: { allow: ['Bash(ls)'] } }, { hooks: { PreToolUse: [{ matcher: 'Bash', hooks: [{ type: 'command', command: 'meu' }] }] } }]) {
-    const uma = mesclar(minha, nossa);
-    assert.deepEqual(mesclar(uma, nossa), uma);
-    assert.deepEqual(desmesclar(uma), minha);
+    const { config, postos } = mesclar(minha, nossa);
+    assert.deepEqual(mesclar(config, nossa), { config, postos: {} });
+    assert.deepEqual(desmesclar(config, postos), minha);
   }
 });
 

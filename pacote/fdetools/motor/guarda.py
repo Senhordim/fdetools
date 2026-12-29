@@ -37,7 +37,7 @@ MCP_ESCREVE = {"send", "create", "update", "delete", "remove", "add", "edit", "p
 
 SQUAD = re.compile(r"\bfde(\.py)?[\"']?\s+squad\b")
 DECISAO = re.compile(SQUAD.pattern + r"\s+(aprovar|rejeitar)\b")
-SO_LEEM = {"cat", "head", "tail", "less", "ls", "wc", "grep", "diff", "cd", "fde"}
+SO_LEEM = {"cat", "head", "tail", "less", "ls", "wc", "grep", "diff", "cd", "fde", "echo", "printf", "jq", "cut", "stat", "pwd"}
 
 
 def responder(decisao, motivo):
@@ -53,6 +53,17 @@ def _em_execucoes(caminho, cwd):
     real = os.path.realpath(os.path.join(cwd, os.path.expanduser(caminho)))
     base = os.path.realpath(EXECUCOES)
     return real == base or real.startswith(base + os.sep)
+
+
+def _toca_execucoes(comando, cwd):
+    """O comando alcança a pasta de execuções, mesmo por caminho relativo ou depois de um cd?"""
+    if ".fdetools/execucoes" in comando:
+        return True
+    pastas = [cwd]
+    for m in re.finditer(r"\bcd\s+(\"[^\"]+\"|'[^']+'|[^\s;&|]+)", comando):
+        pastas.append(os.path.join(pastas[-1], os.path.expanduser(m[1].strip("'\""))))
+    citados = re.findall(r"[^\s\"'()=;|&<>]*execucoes[^\s\"'()=;|&<>]*", comando)
+    return any(_em_execucoes(c, p) for p in pastas for c in [".", *citados])
 
 
 def _so_le(comando):
@@ -74,7 +85,7 @@ def checar_squads(ferramenta, entrada, cwd):
     comando = entrada.get("command", "")
     if os.environ.get("FDE_AGENTE") and SQUAD.search(comando):
         responder("deny", "Agentes do motor não comandam squads.")
-    if (".fdetools/execucoes" in comando or _em_execucoes(".", cwd)) and not _so_le(comando):
+    if _toca_execucoes(comando, cwd) and not _so_le(comando):
         responder("deny", aviso)
     if DECISAO.search(comando):
         responder("ask", "fdetools: esta decisão é sua. Confirme só depois de ler o que o checkpoint pede.")

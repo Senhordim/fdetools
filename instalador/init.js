@@ -54,9 +54,10 @@ export async function init(destino, { compartilhar = false } = {}) {
   for (const [rel, conteudo] of arquivos) gravarArquivo(destino, rel, conteudo);
   criarRegistros(destino);
   if (config) gravarArquivo(destino, `.fdetools/copia-${path.basename(arquivoDe(modo))}`, JSON.stringify(config, null, 2) + '\n');
-  gravarConfig(destino, modo, mesclar(config ?? {}));
+  const mescla = mesclar(config ?? {});
+  gravarConfig(destino, modo, mescla.config);
   gravarManifesto(destino, {
-    versao: VERSAO, modo,
+    versao: VERSAO, modo, config: mescla.postos,
     arquivos: Object.fromEntries([...arquivos].map(([rel, c]) => [rel, hash(c)])),
   });
 
