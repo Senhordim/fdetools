@@ -1,0 +1,8 @@
+# Dados de clientes nunca vão para este repositório.
+/clientes/
+/.fde-ativo
+.claude/settings.local.json
+.env
+.env.*
+__pycache__/
+.DS_Store
