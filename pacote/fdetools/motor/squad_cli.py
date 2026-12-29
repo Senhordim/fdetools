@@ -246,6 +246,10 @@ def cmd_rejeitar(a):
 def cmd_cancelar(a):
     e = _escolher(a.execucao)
     with e.trava():
+        if e.estado["situacao"] in TERMINADAS and construcao.sobrou(e):  # uma limpeza que não terminou
+            branch = construcao.desmontar(e)
+            print("Removi a cópia de trabalho que tinha sobrado." + (f" A branch {branch} continua." if branch else ""))
+            return
         _exigir_aberta(e)
         e.estado.update(situacao="cancelada", pausa=None)
         e.salvar()

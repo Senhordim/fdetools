@@ -54,7 +54,7 @@ Você também pode usar o motor direto no terminal:
 Você aprova o plano e recebe uma branch `fde/...`. No meio, para cada tarefa, um agente programa com testes, o motor roda os testes, outro agente revisa e o motor faz o commit. Seus arquivos e a sua branch não são tocados, e **nada é enviado**: push e PR dependem de você.
 
 - Requer git com ao menos um commit e o plugin [superpowers](https://github.com/obra/superpowers), cujo método os agentes seguem: `claude plugin install superpowers@claude-plugins-official`. No Linux, também `bubblewrap` e `socat`.
-- O programador e os testes rodam isolados: sem rede, sem acesso a credenciais e `.env`, e com escrita só na cópia de trabalho e em pastas temporárias. A exceção é o comando de preparar, que você aprova e que usa a rede.
+- O programador e os testes rodam isolados: sem rede, sem os `.env` do projeto nem as credenciais conhecidas (chaves SSH, nuvem, variáveis com cara de segredo), e com escrita só na cópia de trabalho e em pastas temporárias. A exceção é o comando de preparar, que você aprova: ele usa a rede e lê `~/.npmrc` e `~/.pypirc`, por causa de pacotes privados.
 - Testes que dependem de rede, Docker ou banco externo não funcionam ali.
 - Travou? `continuar --orientacao "use a função x"` manda um recado ao programador.
 

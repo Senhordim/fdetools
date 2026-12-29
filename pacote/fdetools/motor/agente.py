@@ -5,7 +5,9 @@ import shutil
 import signal
 import subprocess
 import threading
+import time
 from dataclasses import dataclass, field
+from tempfile import TemporaryFile
 
 from definicao import ancestrais, plano_em_texto, plano_invalido
 from nucleo import BASE, RAIZ, REGISTROS
@@ -20,6 +22,7 @@ CONTRATO_REVISOR = "Reprove só o que impede o uso do documento; o resto vai em 
 _ativos = set()
 _trava_ativos = threading.Lock()
 _encerrando = threading.Event()
+SAIDA_LIMITE = 50 * 2**20
 
 
 @dataclass
@@ -118,41 +121,65 @@ def consultar(agente, pedido, formato, nome, timeout=TEMPO_LIMITE):
     return perguntar(["--agent", agente, "--setting-sources", "project,local"], pedido, formato, nome, RAIZ, timeout)
 
 
-def perguntar(opcoes, pedido, formato, nome, cwd, timeout):
+def perguntar(opcoes, pedido, formato, nome, cwd, timeout, ambiente=None):
     executavel = shutil.which("claude")
     if not executavel:
         return Resultado(False, erro="Claude Code não encontrado. Instale-o e confira se o comando claude funciona.")
     comando = [executavel, "-p", "--output-format", "json", "--json-schema", json.dumps(formato), *opcoes,
                "--disallowedTools", *PROIBIDOS]
-    ambiente = {**os.environ, "FDE_AGENTE": "1", "FDE_PASSO": nome}
+    ambiente = {**(os.environ if ambiente is None else ambiente), "FDE_AGENTE": "1", "FDE_PASSO": nome}
     try:
         codigo, saida, erros = rodar_processo(comando, pedido, cwd, ambiente, timeout)
     except OSError as e:
         return Resultado(False, erro=f"Não consegui abrir o Claude Code: {e}")
     except subprocess.TimeoutExpired:
         return Resultado(False, erro=f"O agente passou do tempo limite de {timeout / 60:g} minutos.")
+    except SaidaDemais:
+        return Resultado(False, erro="O agente devolveu uma resposta grande demais.")
     return _interpretar(codigo, saida, erros, formato["properties"])
 
 
-def rodar_processo(comando, entrada, cwd, ambiente, timeout):
-    """Roda em um grupo próprio, para que o tempo limite e a interrupção alcancem também os filhos."""
-    processo = subprocess.Popen(comando, cwd=cwd, env=ambiente, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace",
-                                start_new_session=True)
-    with _trava_ativos:
-        _ativos.add(processo)
-        if _encerrando.is_set():  # nasceu depois do pedido de encerramento
-            _encerrar(processo)
-    try:
-        saida, erros = processo.communicate(entrada, timeout=timeout)
-        return processo.returncode, saida, erros
-    except subprocess.TimeoutExpired:
-        _encerrar(processo)
-        processo.communicate()
-        raise
-    finally:
+def rodar_processo(comando, entrada, cwd, ambiente, timeout, juntar=False):
+    """Roda em um grupo próprio, para que o tempo limite e a interrupção alcancem também os filhos.
+
+    A saída vai para arquivos: com pipes, um filho esquecido prenderia o motor até terminar,
+    e uma saída sem fim ocuparia a memória. `juntar` mistura os erros na saída, na ordem.
+    """
+    with TemporaryFile() as fonte, TemporaryFile() as saida, TemporaryFile() as erros:
+        fonte.write(entrada.encode("utf-8")); fonte.seek(0)
+        processo = subprocess.Popen(comando, cwd=cwd, env=ambiente, stdin=fonte, stdout=saida,
+                                    stderr=saida if juntar else erros, start_new_session=True)
         with _trava_ativos:
-            _ativos.discard(processo)
+            _ativos.add(processo)
+            if _encerrando.is_set():  # nasceu depois do pedido de encerramento
+                _encerrar(processo)
+        limite = time.monotonic() + timeout
+        try:
+            while True:
+                try:
+                    processo.wait(0.1)
+                    break
+                except subprocess.TimeoutExpired:
+                    if time.monotonic() > limite:
+                        raise subprocess.TimeoutExpired(comando, timeout, _final(saida)) from None
+                    if max(os.fstat(f.fileno()).st_size for f in (saida, erros)) > SAIDA_LIMITE:
+                        raise SaidaDemais(_final(saida)) from None
+        finally:
+            _encerrar(processo)  # também quando terminou bem: um servidor esquecido fica no grupo
+            processo.wait()
+            with _trava_ativos:
+                _ativos.discard(processo)
+        return processo.returncode, _final(saida, SAIDA_LIMITE), _final(erros, SAIDA_LIMITE)
+
+
+class SaidaDemais(Exception):
+    """O comando imprimiu mais do que qualquer uso normal; o argumento é o fim da saída."""
+
+
+def _final(arquivo, bytes_=32000):
+    tamanho = os.fstat(arquivo.fileno()).st_size
+    arquivo.seek(max(0, tamanho - bytes_))
+    return arquivo.read(bytes_).decode("utf-8", "replace")
 
 
 def encerrando():
@@ -169,7 +196,7 @@ def encerrar_todos():
 def _encerrar(processo):
     try:
         os.killpg(processo.pid, signal.SIGKILL)
-    except ProcessLookupError:
+    except (ProcessLookupError, PermissionError):  # o macOS nega o sinal se só restam processos terminados
         pass
 
 

@@ -72,6 +72,9 @@ def impedimento():
         return "O git não foi encontrado."
     topo = git("rev-parse", "--show-toplevel", ok=False)
     if not topo or os.path.realpath(topo) != str(RAIZ):
+        if topo:
+            return (f"Este projeto fica dentro de outro repositório git, em {topo}. A construção só funciona na raiz: "
+                    "instale o fdetools lá.")
         return "Este projeto não é a raiz de um repositório git. Rode git init e faça o primeiro commit."
     if git("rev-parse", "--verify", "-q", "HEAD", ok=False) is None:
         return "O repositório ainda não tem nenhum commit. Faça o primeiro e rode de novo."
@@ -108,22 +111,41 @@ def desmontar(execucao):
             continue
         arvore = arvore_de(execucao)
         _encerrar_orfaos(arvore)
+        shutil.rmtree(_temporaria(arvore), ignore_errors=True)
         git("worktree", "remove", "--force", "--force", str(arvore), ok=False)
         shutil.rmtree(arvore, ignore_errors=True)
-        shutil.rmtree(_temporaria(arvore), ignore_errors=True)
-        git("worktree", "prune", ok=False)
+        _desregistrar(arvore)
         if progresso["topo"] == progresso["base"]:
             git("branch", "-D", branch_de(execucao), ok=False)
             return None
         return branch_de(execucao)
 
 
+def sobrou(execucao):
+    """Se uma limpeza interrompida deixou a cópia ou o registro dela no git."""
+    arvore = arvore_de(execucao)
+    return arvore.exists() or bool(_registros(arvore))
+
+
+def _registros(arvore):
+    comum = git("rev-parse", "--path-format=absolute", "--git-common-dir", ok=False)
+    alvo = os.path.realpath(arvore / ".git")
+    return [g.parent for g in Path(comum).glob("worktrees/*/gitdir")
+            if os.path.realpath(g.read_text(encoding="utf-8", errors="replace").strip()) == alvo] if comum else []
+
+
+def _desregistrar(arvore):
+    """Só o registro desta cópia: `git worktree prune` apagaria também os da pessoa que estão fora do lugar."""
+    for registro in _registros(arvore):
+        shutil.rmtree(registro, ignore_errors=True)
+
+
 def _encerrar_orfaos(arvore):
-    """Um motor morto à força deixa o agente escrevendo na cópia. Só alcança quem recebeu esta cópia no comando."""
-    alvo = json.dumps(os.path.realpath(arvore / ".mcp.json"))
+    """Um motor morto à força deixa o agente ou os testes rodando na cópia. Só alcança quem recebeu esta cópia no comando."""
+    alvos = json.dumps(os.path.realpath(arvore / ".mcp.json")), isolamento.marca(arvore)
     for pid, comando in _processos():
         try:
-            if alvo in comando and os.getpgid(pid) == pid:  # todo agente nosso lidera o próprio grupo
+            if any(a in comando for a in alvos) and os.getpgid(pid) == pid:  # todo processo nosso lidera o próprio grupo
                 os.killpg(pid, signal.SIGKILL)
         except (ProcessLookupError, PermissionError):
             pass
@@ -186,6 +208,9 @@ class _Construcao:
         # Caminhos explícitos: o .git da cópia é um arquivo que o agente alcança.
         return git(f"--git-dir={self.p['gitdir']}", f"--work-tree={self.arvore}", *args, cwd=self.arvore, ok=ok)
 
+    def _diff(self, *args):
+        return self.git("diff", "--no-ext-diff", "--no-textconv", "--no-color", *args)
+
     # --- preparação ---
 
     def _montar(self):
@@ -193,9 +218,11 @@ class _Construcao:
         _encerrar_orfaos(self.arvore)
         if self.p and self.arvore.is_dir():
             self.tmp.mkdir(exist_ok=True)
+            if self.p.get("testando"):
+                self._restaurar()
             return
         shutil.rmtree(self.arvore, ignore_errors=True)  # sobra de uma montagem interrompida
-        git("worktree", "prune")
+        _desregistrar(self.arvore)
         self.arvore.parent.mkdir(exist_ok=True)
         if self.p:
             git("worktree", "add", "--quiet", str(self.arvore), self.branch)
@@ -226,6 +253,7 @@ class _Construcao:
         if comando:
             self.avisar(f"  preparando: {comando}")
             codigo, saida = isolamento.rodar(comando, self.arvore, self.tmp, TEMPO_PREPARAR, rede=True)
+            self._parar_se_interrompido()
             if codigo:
                 raise _Pausa("falha", f"O comando de preparar falhou (código {codigo}):\n{_fim(saida)}")
             self.git("checkout", "--force", self.branch, "--", ".")
@@ -239,7 +267,6 @@ class _Construcao:
             return
         if self.plano["tem_testes"]:
             codigo, saida = self._testar()
-            self._limpar()
             if codigo and not self.estado["orientacao"]:
                 raise _Pausa("falha", "Os testes já falham antes de qualquer mudança. Corrija e comece de novo, ou "
                              f"continue com --orientacao para que esta seja a primeira tarefa.\n{_fim(saida)}")
@@ -252,7 +279,24 @@ class _Construcao:
         self.salvar()
 
     def _testar(self):
-        return isolamento.rodar(self.plano["comandos"]["testar"], self.arvore, self.tmp, TEMPO_TESTES)
+        """Roda os testes e devolve a cópia ao que está no índice: o que eles gravam não é trabalho."""
+        self.p["testando"] = True
+        self.salvar()
+        r = isolamento.rodar(self.plano["comandos"]["testar"], self.arvore, self.tmp, TEMPO_TESTES)
+        self._parar_se_interrompido()
+        self._restaurar()
+        return r
+
+    def _parar_se_interrompido(self):
+        if agente.encerrando():
+            raise _Pausa("falha", "A construção foi interrompida.")
+
+    def _restaurar(self):
+        self.git("checkout-index", "--all", "--force")
+        fora = [x for s in [*SOBRAS, *self.p["sobras"]] for x in ("-e", "/" + s if s in self.p["sobras"] else s)]
+        self.git("clean", "-ffdq", *fora)
+        self.p["testando"] = False
+        self.salvar()
 
     # --- uma tarefa ---
 
@@ -265,7 +309,7 @@ class _Construcao:
             r = self._chamar(lambda: self._programar(n, tarefa))
             tarefa["resumo"], tarefa["pendencias"] = r.dados["resumo"], r.dados["pendencias"]
             self._separar_mudancas()
-            alterados = [a for a in self.git("diff", "--cached", "--name-only", "-z", self.p["topo"]).split("\0") if a]
+            alterados = [a for a in self._diff("--cached", "--name-only", "-z", self.p["topo"]).split("\0") if a]
             if not alterados and tarefa["pendencias"]:  # insistir só gastaria mais
                 avisos = "\n".join(f"- {p}" for p in tarefa["pendencias"])
                 raise _Pausa("falha", f"O programador não mudou nada na tarefa {n} ({tarefa['titulo']}) e avisou:\n{avisos}")
@@ -274,7 +318,7 @@ class _Construcao:
                 self._devolver(n, tarefa, "os testes falharam", f"O motor rodou os testes, e eles falharam (código {codigo}):\n{_fim(saida)}")
                 continue
             diff = self.pasta / f"t{n}-{tarefa['rodada']}.diff"
-            diff.write_text(self.git("diff", "--cached", self.p["topo"]) + "\n", encoding="utf-8")
+            diff.write_text(self._diff("--cached", self.p["topo"]) + "\n", encoding="utf-8")
             r = self._chamar(lambda: self._revisar(n, tarefa, diff))
             if r.dados["veredito"] == "reprovado":
                 motivos = "\n".join(f"- {m}" for m in r.dados["motivos"]) or r.dados["documento"]
@@ -314,9 +358,9 @@ class _Construcao:
         comando = ["--append-system-prompt", _papel(self.passo["agente"]), "--setting-sources", "",
                    "--settings", json.dumps(self._isolamento_do_agente()), "--permission-mode", "acceptEdits",
                    "--plugin-dir", superpowers() or "", "--strict-mcp-config",
-                   "--tools", "Read,Grep,Glob,Edit,Write,Bash,Skill", "--allowedTools", "Bash,Skill"]
+                   "--tools", "Read,Grep,Glob,Edit,Write,Bash,Skill", "--allowedTools", "Bash,Skill,Edit(./**)"]
         return agente.perguntar(comando, "\n\n".join(partes) + "\n", ESQUEMA, f"{self.passo['id']}-t{n}",
-                                cwd=self.arvore, timeout=TEMPO_PROGRAMADOR)
+                                cwd=self.arvore, timeout=TEMPO_PROGRAMADOR, ambiente=_ambiente_do_agente())
 
     def _isolamento_do_agente(self):
         protegidos = [RAIZ / ".git", self.arvore / ".git", self.arvore / ".claude", self.arvore / ".mcp.json"]
@@ -367,20 +411,13 @@ class _Construcao:
             self.p["topo"] = self.git("rev-parse", "HEAD")
         tarefa.update(situacao="pronta", critica=None, commit=self.p["topo"] if alterados else None, alterados=alterados)
         self.salvar()
-        self._limpar()
-
-    def _limpar(self):
-        """Os testes podem ter deixado arquivos: a próxima tarefa parte exatamente do commit."""
-        self.git("reset", "--hard", "--quiet", self.p["topo"])
-        fora = [x for s in [*SOBRAS, *self.p["sobras"]] for x in ("-e", "/" + s if s in self.p["sobras"] else s)]
-        self.git("clean", "-ffdq", *fora)
 
     # --- relatório ---
 
     def _relatorio(self):
         tarefas, base, branch = self.p["tarefas"], self.p["base"][:10], self.branch
         completo = self.pasta / "completo.diff"
-        completo.write_text(self.git("diff", self.p["base"], self.p["topo"]) + "\n", encoding="utf-8")
+        completo.write_text(self._diff(self.p["base"], self.p["topo"]) + "\n", encoding="utf-8")
         linhas = ["# Relatório da construção", "", f"**Branch:** `{branch}`, criada a partir de `{base}`. Nada foi enviado.",
                   f"**Testes:** `{self.plano['comandos']['testar']}` passou depois de cada tarefa, rodado pelo motor.",
                   "", "## O que foi feito"]
@@ -401,6 +438,15 @@ class _Construcao:
                    "", f"Mudança completa: {completo}", f"Código pronto, até a sua decisão: {self.arvore}"]
         return {"documento": "\n".join(linhas), "pendencias": pendencias[:5],
                 "resumo": f"{len(tarefas)} tarefa(s) pronta(s) na branch {branch}, com os testes passando."}
+
+
+def _ambiente_do_agente():
+    """Só as credenciais com que o Claude Code entra, e que ele mesmo esconde dos comandos."""
+    manter = ["ANTHROPIC_", "CLAUDE_"]
+    for ativa, prefixos in (("BEDROCK", ["AWS_"]), ("VERTEX", ["GOOGLE_", "CLOUDSDK_"]), ("FOUNDRY", ["AZURE_"])):
+        if os.environ.get(f"CLAUDE_CODE_USE_{ativa}"):
+            manter += prefixos
+    return {**isolamento.sem_segredos(manter), "CLAUDE_CODE_SUBPROCESS_ENV_SCRUB": "1"}
 
 
 def _nova(t):

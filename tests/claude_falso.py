@@ -11,7 +11,7 @@ while True:
     try:
         with open(chamadas / f"{passo}-{n}.json", "x") as f:
             json.dump({"args": sys.argv[1:], "pedido": pedido, "cwd": os.getcwd(), "pid": os.getpid(),
-                       "env": {k: v for k, v in os.environ.items() if k.startswith("FDE_")}}, f)
+                       "env": {k: v for k, v in os.environ.items() if k.startswith("FDE_") or "FICTICI" in k}}, f)
         break
     except FileExistsError:
         n += 1
