@@ -1,100 +1,349 @@
 # fdetools
 
-Squads de agentes para o dia a dia de um Forward Deployed Engineer, dentro do Claude Code.
+[![Licença MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-blue)](LICENSE)
+![Node 20+](https://img.shields.io/badge/node-20%2B-339933)
+![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-3776AB)
 
-Uma squad é uma equipe de agentes que trabalha em etapas. O motor decide a ordem, roda em paralelo o que dá, manda refazer o que o revisor reprova e **para nas decisões que são suas**. Você pode fechar o terminal e continuar depois.
+**Equipes de agentes para o dia a dia de um Forward Deployed Engineer (FDE), dentro do seu projeto e do Claude Code.**
 
-## Instalar
+O FDE trabalha junto do cliente: entende um pedido vago, desenha a solução, constrói, investiga o que quebrou e entrega para outra pessoa operar. O fdetools dá a cada uma dessas etapas uma equipe de agentes, a **squad**. Os agentes levantam, escrevem e revisam; as decisões continuam suas.
 
-Requer Claude Code, Node 20+ e Python 3.9+, em macOS ou Linux. Dentro do projeto, com código ou vazio:
+- **Você decide.** A squad para nos pontos importantes e espera a sua aprovação.
+- **Todo trabalho é revisado.** Um agente produz e outro procura falhas antes de chegar a você.
+- **Nada se perde.** Cada etapa fica gravada: feche o terminal e continue depois.
+- **Discreto no repositório do cliente.** Por padrão, a instalação não aparece no `git status`.
+
+## Sumário
+
+- [Início rápido](#início-rápido)
+- [Como funciona](#como-funciona)
+- [Squads](#squads)
+- [Delegar código](#delegar-código)
+- [Comandos do dia a dia](#comandos-do-dia-a-dia)
+- [Criar uma squad](#criar-uma-squad)
+- [Referência](#referência)
+- [Segurança e privacidade](#segurança-e-privacidade)
+- [Solução de problemas](#solução-de-problemas)
+- [Desenvolvimento](#desenvolvimento)
+
+## Início rápido
+
+### 1. Confira os requisitos
+
+- macOS ou Linux (no Windows, use o WSL)
+- [Claude Code](https://claude.com/claude-code), já com login feito
+- Node 20 ou mais novo
+- Python 3.9 ou mais novo
+
+A squad que escreve código tem [requisitos próprios](#requisitos).
+
+### 2. Instale no projeto
+
+Na raiz do projeto, com código ou ainda vazio:
 
 ```bash
 npx github:Senhordim/fdetools init
+```
+
+### 3. Apresente o projeto
+
+Abra o Claude Code na mesma pasta:
+
+```bash
 claude
 ```
 
-Na primeira vez, aceite a confiança na pasta, pois as travas dependem disso. Depois, comece com `/fde-inicio`.
+Aceite a confiança na pasta, porque as travas de segurança dependem disso. Depois, digite:
 
-A instalação é **invisível para o git do projeto**: nada aparece em `git status`. Para versionar com a equipe, use `init --compartilhar`. Nesse modo, vão para o repositório as skills, as squads e o motor; registros e execuções continuam só na sua máquina.
+```text
+/fde-inicio
+```
 
-| Comando | O que faz |
+O Claude lê o que já existe, registra o contexto e mostra o que falta saber.
+
+### 4. Rode a primeira squad
+
+Peça na conversa, com as suas palavras:
+
+> Roda a discovery para este pedido: o cliente quer "um painel para acompanhar as entregas".
+
+O Claude informa o limite de custo, espera o seu ok e avisa quando houver algo para você decidir.
+
+## Como funciona
+
+```mermaid
+flowchart LR
+    P([Seu pedido]) --> A[Agente produz]
+    A --> R{Revisor aprova?}
+    R -- não --> A
+    R -- sim --> C{Você aprova?}
+    C -- não, com o motivo --> A
+    C -- sim --> S([Próxima etapa<br/>ou documento final])
+```
+
+| Termo | O que é |
 |---|---|
-| `npx github:Senhordim/fdetools update` | Atualiza. O que você alterou é preservado, e a versão nova fica ao lado, com final `.novo` |
-| `npx github:Senhordim/fdetools remover` | Desinstala. Seus registros, execuções e squads próprias ficam |
+| **Squad** | Um fluxo de trabalho em etapas, com agentes e pontos de decisão |
+| **Agente** | Uma chamada ao Claude Code com um papel definido, como investigador, redator ou revisor |
+| **Checkpoint** | O ponto em que a squad para e pede uma decisão sua |
+| **Execução** | Uma rodada da squad para um pedido, gravada em disco |
+| **Motor** | O programa que decide a ordem, chama os agentes, controla o custo e guarda o resultado |
+| **Registros** | A memória do projeto: contexto, ações, decisões, reuniões e documentos aprovados |
+
+O motor roda em paralelo as etapas que não dependem umas das outras. Quando um revisor reprova, o trabalho volta com os motivos. Depois de duas correções sem aprovação, a decisão passa para você.
 
 ## Squads
 
-Peça na conversa ("roda a discovery para este pedido") ou use `/fde-squad`.
-
-| Squad | Do que parte | O que entrega | Suas decisões | Limite |
+| Squad | Ponto de partida | Resultado | O que você decide | Limite padrão |
 |---|---|---|---|---|
 | `discovery` | Pedido vago do cliente | Escopo e solução | Responder às lacunas, aprovar o escopo, escolher a alternativa, aprovar a solução | US$ 5 |
 | `incidente` | Sintoma e logs | Causa, relatório e mensagem ao cliente | Verificar a causa, aprovar o relatório | US$ 4 |
-| `construcao` | Tarefa delegada | Branch testada e revisada | Aprovar o plano, receber a branch | US$ 10 |
+| `construcao` | Tarefa de código | Branch testada e revisada | Aprovar o plano, receber a branch | US$ 10 |
 | `entrega` | Projeto pronto | Handoff para quem vai operar | Aprovar o handoff | US$ 4 |
 
-Custo e tempo de agentes em uma execução de teste de cada, em projetos pequenos (dezembro de 2026): `discovery` US$ 2,32 e 6 min, com um escopo refeito; `incidente` US$ 1,52 e 4 min; `construcao` cerca de US$ 2,75 e 8 min, com três tarefas pequenas; `entrega` US$ 1,09 e 3 min. Projetos maiores custam mais.
+Os documentos aprovados vão para `.fdetools/registros/documentos/`.
 
-Você também pode usar o motor direto no terminal:
+### Exemplo no terminal
+
+Na conversa, o Claude cuida destes comandos. Você também pode usá-los direto:
 
 ```bash
+# 1. Comece, com os logs em anexo
 .fdetools/fde squad rodar incidente "Pedidos sumiram na sexta à noite" --anexo app.log
-.fdetools/fde squad status
+
+# 2. A squad para e indica o que ler. Responda à pergunta do checkpoint
 .fdetools/fde squad aprovar --resposta "Confirmei: a consulta trouxe 140 pedidos"
+
+# 3. Siga até a próxima decisão
+.fdetools/fde squad continuar
+
+# 4. Não gostou do relatório? Devolva com o motivo e continue
 .fdetools/fde squad rejeitar --motivo "Faltou o impacto financeiro"
 .fdetools/fde squad continuar
 ```
 
-### Delegar código
+`aprovar` e `rejeitar` só registram a decisão. Quem retoma o trabalho é `continuar`.
+
+### Quanto custa
+
+Uma execução de teste de cada squad, em projetos pequenos, em dezembro de 2026:
+
+| Squad | Custo | Tempo dos agentes | Observação |
+|---|---|---|---|
+| `discovery` | US$ 2,32 | 6 min | Um escopo refeito |
+| `incidente` | US$ 1,52 | 4 min | |
+| `construcao` | cerca de US$ 2,75 | 8 min | Três tarefas pequenas |
+| `entrega` | US$ 1,09 | 3 min | |
+
+Projetos maiores custam mais. Mude o limite de uma execução com `--limite`. Ele é conferido entre chamadas de agentes, então a última pode ultrapassá-lo. Se você interromper a execução ou um agente passar do tempo (10 minutos; 30 para o programador), o gasto dele não entra na conta.
+
+## Delegar código
+
+A squad `construcao` recebe uma tarefa e devolve uma branch pronta. Diga o que fazer e como saber que ficou pronto:
 
 ```bash
 .fdetools/fde squad rodar construcao "Exportar o relatório em CSV. Pronto quando abrir no Excel com acentos"
 ```
 
-Você aprova o plano e recebe uma branch `fde/...`. No meio, para cada tarefa, um agente programa com testes, o motor roda os testes, outro agente revisa e o motor faz o commit. Seus arquivos e a sua branch não são tocados, e **nada é enviado**: push e PR dependem de você.
+### O que acontece
 
-- Requer git com ao menos um commit e o plugin [superpowers](https://github.com/obra/superpowers), cujo método os agentes seguem: `claude plugin install superpowers@claude-plugins-official`. No Linux, também `bubblewrap` e `socat`.
-- O programador e os testes rodam isolados: sem rede, sem os `.env` do projeto nem as credenciais conhecidas (chaves SSH, nuvem, variáveis com cara de segredo), e com escrita só na cópia de trabalho e em pastas temporárias. A exceção é o comando de preparar, que você aprova: ele usa a rede e lê `~/.npmrc` e `~/.pypirc`, por causa de pacotes privados.
-- Testes que dependem de rede, Docker ou banco externo não funcionam ali.
-- Travou? `continuar --orientacao "use a função x"` manda um recado ao programador.
+1. **Plano.** Os agentes leem o código e propõem as tarefas e os comandos de preparar e testar.
+2. **Sua aprovação.** Você confere as tarefas e os comandos exatos.
+3. **Construção.** Para cada tarefa, um agente programa com testes, o motor roda os testes, outro agente revisa e o motor faz o commit.
+4. **Revisão final.** Um agente confere a mudança inteira contra o pedido.
+5. **Entrega.** Você recebe a branch `fde/...` ou devolve com o que falta.
 
-### Criar a sua
+O trabalho acontece em uma cópia separada, a partir do seu último commit. Seus arquivos e a sua branch não são tocados, e **nada é enviado**: push e PR dependem de você. Os commits saem em seu nome, sem assinatura e sem rodar os hooks do repositório.
 
-Peça: "cria uma squad para preparar a reunião semanal". O `/fde-squad` conversa com você, escreve os arquivos em `.fdetools/squads/<nome>/` e valida. Atualizações não mexem nas suas squads.
+Se a construção parar, você pode mandar um recado ao programador:
 
-## Outros comandos
+```bash
+.fdetools/fde squad continuar --orientacao "Use a função formatar_data que já existe"
+```
 
-Para tarefas menores, sem squad:
+### Requisitos
+
+- Repositório git com pelo menos um commit
+- Plugin [superpowers](https://github.com/obra/superpowers), cujo método os agentes seguem:
+
+  ```bash
+  claude plugin install superpowers@claude-plugins-official
+  ```
+
+- No Linux, `bubblewrap` e `socat`
+
+### O que ainda não funciona
+
+- Testes que dependem de rede, Docker ou banco externo
+- Submódulos: chegam vazios à cópia de trabalho
+- Dependências privadas baixadas por SSH ou com `.netrc`
+
+Maven, Gradle, pnpm e Bundler podem falhar se gravarem fora da pasta do projeto.
+
+## Comandos do dia a dia
+
+Para tarefas menores, use uma skill na conversa do Claude Code:
 
 | Quando | Comando |
 |---|---|
 | Entrou um projeto | `/fde-inicio` |
-| Começo e fim do dia | `/fde-dia` |
+| Começo ou fim do dia | `/fde-dia` |
 | Antes ou depois de uma reunião | `/fde-reuniao` |
 | O cliente pediu algo vago ou novo | `/fde-escopo` |
 | Hora de desenhar como resolver | `/fde-solucao` |
 | Algo quebrou | `/fde-diagnostico` |
 | Precisa dar notícias | `/fde-atualizacao` |
 | Vai entregar ou sair de férias | `/fde-handoff` |
+| Rodar, acompanhar ou criar squads | `/fde-squad` |
 
-## Dados, segurança e limites
+## Criar uma squad
 
-- Registros e execuções ficam em `.fdetools/`, só na sua máquina e **sem backup**. `git clean -fdx` apaga tudo.
-- O que os agentes leem é enviado ao modelo. Confirme que o contrato do cliente permite.
-- Os agentes das squads **só leem arquivos**: não executam comandos, não testam procedimentos e não acessam a internet. A exceção é o programador da `construcao`, que trabalha isolado.
-- Na conversa, um hook pede confirmação antes de push, deploy, escrita em banco e envio por MCP. Ele também pede a sua confirmação para aprovar uma etapa e impede que o Claude altere execuções. **O hook evita enganos; não é um sandbox.**
-- O limite de custo é conferido entre passos, então o último pode ultrapassá-lo um pouco. Se você interromper (Ctrl+C, terminal fechado) ou um agente passar do tempo limite (10 minutos; 30 para o programador), o gasto do agente em curso não entra na conta.
+O caminho mais simples é pedir: "cria uma squad para preparar a reunião semanal". O Claude pergunta o que falta, escreve os arquivos e valida.
 
-## Desenvolver
+Para fazer à mão, crie uma pasta em `.fdetools/squads/`:
 
-```bash
-tests/rodar.sh                         # todas as suítes
-PYTHON=/usr/bin/python3 tests/rodar.sh # com outro Python
+```text
+.fdetools/squads/reuniao-semanal/
+├── squad.json
+└── passos/
+    ├── levantamento.md
+    ├── pauta.md
+    └── revisao.md
 ```
 
-`instalador/` é o que o `npx` executa; `pacote/` é o que vai para o projeto. O motor fica em `pacote/fdetools/motor/`, em Python e sem dependências.
+O `squad.json` descreve o fluxo:
 
-Inspirado no [opensquad](https://github.com/renatoasse/opensquad); nenhum código foi copiado.
+```json
+{
+  "nome": "Reunião semanal",
+  "descricao": "Pauta da reunião semanal com o cliente",
+  "entrada": "Quando é a reunião e o que preocupa você?",
+  "limite_usd": 2,
+  "passos": [
+    {"id": "levantamento", "agente": "fde-investigador"},
+    {"id": "pauta", "agente": "fde-redator", "depende": ["levantamento"]},
+    {"id": "revisao", "agente": "fde-revisor", "depende": ["pauta"], "revisa": "pauta"},
+    {"id": "aprovar", "checkpoint": "Aprovar a pauta?", "depende": ["revisao"], "publica": {"pauta": "pauta.md"}}
+  ]
+}
+```
+
+Cada passo de agente tem um arquivo com a instrução: o que entregar, em que formato e, no revisor, o que faz reprovar. Checkpoints não precisam de arquivo. No fim, valide:
+
+```bash
+.fdetools/fde squad validar reuniao-semanal
+```
+
+Todos os campos estão na [skill `fde-squad`](pacote/claude/skills/fde-squad/SKILL.md#criar-uma-squad). As atualizações do fdetools não mexem nas squads que você criou.
+
+## Referência
+
+### Instalação
+
+Todos começam com `npx github:Senhordim/fdetools`:
+
+| Comando | O que faz |
+|---|---|
+| `init` | Instala só para você, fora do git |
+| `init --compartilhar` | Instala para versionar com a equipe. Registros e execuções continuam só na sua máquina |
+| `update` | Atualiza. O que você alterou é preservado, e a versão nova fica ao lado, com final `.novo` |
+| `remover` | Desinstala. Registros, execuções e squads próprias ficam |
+
+### Squads no terminal
+
+Todos começam com `.fdetools/fde squad`:
+
+| Comando | O que faz |
+|---|---|
+| `lista` | Mostra as squads disponíveis |
+| `rodar <squad> "pedido"` | Começa uma execução. Aceita `--anexo` e `--limite` |
+| `status` | Mostra as etapas, o custo e a próxima decisão |
+| `aprovar` | Aprova o que está em espera. Aceita `--resposta` e `--anexo` |
+| `rejeitar --motivo "..."` | Devolve o trabalho para correção |
+| `continuar` | Segue de onde parou. Aceita `--limite` e `--orientacao` |
+| `cancelar` | Encerra a execução e mantém os arquivos |
+| `validar <squad>` | Confere a definição de uma squad |
+
+Com mais de uma execução aberta, informe o id mostrado ao começar: `.fdetools/fde squad status <id>`.
+
+### Ações e decisões
+
+```bash
+.fdetools/fde resumo
+.fdetools/fde acao add "Enviar o contrato" --dono Ana --prazo 2027-01-15
+.fdetools/fde acao feita A-001
+.fdetools/fde decisao "Usar a API existente" --motivo "Evita um serviço novo" --quem "Ana"
+```
+
+### Onde fica cada coisa
+
+```text
+.fdetools/
+├── registros/     contexto, ações, decisões, reuniões e documentos aprovados
+├── execucoes/     tudo o que cada squad produziu
+├── squads/        squads prontas e as suas
+├── arvores/       cópias de trabalho das construções em curso
+└── motor/         o programa que executa as squads
+.claude/
+├── skills/fde-*   comandos da conversa
+└── agents/fde-*   papéis dos agentes
+```
+
+## Segurança e privacidade
+
+### Seus dados
+
+- O que os agentes leem é enviado ao modelo. **Confirme que o contrato do cliente permite.**
+- Registros e execuções ficam só na sua máquina e **sem backup**. O comando `git clean -fdx` apaga tudo.
+- Não coloque senhas nem tokens nos pedidos, anexos ou registros.
+
+### O que os agentes podem fazer
+
+| Quem | Permissões |
+|---|---|
+| Agentes das squads | Só leem arquivos. Não executam comandos nem acessam a internet |
+| Programador da `construcao` | Edita e executa comandos em uma cópia isolada, sem rede e sem as credenciais conhecidas |
+| Claude na conversa | Segue as permissões do Claude Code, com uma trava que pede confirmação antes de push, deploy, escrita em banco e envio por MCP |
+
+O isolamento da `construcao` esconde os arquivos `.env`, as chaves SSH, as credenciais de nuvem e as variáveis de ambiente com cara de segredo. A escrita fica restrita à cópia e a pastas temporárias.
+
+**Leia o comando de preparar antes de aprovar o plano.** Ele instala as dependências e, por isso, usa a rede e pode ler `~/.npmrc` e `~/.pypirc`.
+
+A trava da conversa também impede que o Claude altere as execuções e pede a sua confirmação para aprovar uma etapa. **Ela evita enganos; não é um sandbox.**
+
+## Solução de problemas
+
+| Situação | O que fazer |
+|---|---|
+| O terminal fechou no meio | `.fdetools/fde squad continuar`. O que terminou está salvo |
+| A squad parou pelo limite de custo | `.fdetools/fde squad continuar --limite 15`, com o novo total |
+| "Os testes já falham antes de qualquer mudança" | Eles rodam sem rede e sem credenciais. Se dependem disso, comece de novo e diga no pedido quais testes rodar. Se é defeito, corrija antes ou use `--orientacao` para que o conserto seja a primeira tarefa |
+| "O isolamento de comandos não funciona aqui" | O sistema recusou o isolamento, o que é comum dentro de contêineres. Rode direto na máquina |
+| A construção não viu uma mudança sua | Ela parte do último commit. Faça o commit e comece de novo |
+| Apareceram arquivos `.novo` depois de atualizar | Você tinha alterado os originais. Compare, junte o que quiser e apague os `.novo` |
+
+Não resolveu? [Abra uma issue](https://github.com/Senhordim/fdetools/issues), sem dados do cliente.
+
+## Desenvolvimento
+
+```bash
+git clone https://github.com/Senhordim/fdetools.git
+cd fdetools
+tests/rodar.sh                          # todas as suítes
+PYTHON=/usr/bin/python3 tests/rodar.sh  # com outro Python
+```
+
+| Pasta | Conteúdo |
+|---|---|
+| `instalador/` | O que o `npx` executa, em Node |
+| `pacote/` | O que é copiado para o projeto |
+| `pacote/fdetools/motor/` | O motor, em Python e sem dependências |
+| `docs/` | Desenhos e planos das partes principais |
+| `tests/` | Testes, com um substituto do Claude que não gera custo |
+
+## Créditos
+
+Inspirado no [opensquad](https://github.com/renatoasse/opensquad); nenhum código foi copiado. A squad `construcao` usa o método do [superpowers](https://github.com/obra/superpowers).
 
 ## Licença
 
