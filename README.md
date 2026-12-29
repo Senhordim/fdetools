@@ -56,3 +56,7 @@ python3 -m unittest discover -s tests
 A lógica exata fica em `tools/fde.py`, as travas em `tools/guarda.py` e o comportamento em `.claude/skills/` e `.claude/agents/`.
 
 Inspirado no [opensquad](https://github.com/renatoasse/opensquad); nenhum código foi copiado.
+
+## Licença
+
+[MIT](LICENSE)
