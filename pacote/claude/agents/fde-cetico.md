@@ -18,3 +18,5 @@ Para um diagnóstico, verifique:
 - Que outra causa explicaria as mesmas evidências? Que teste separa as duas?
 
 Relate no máximo cinco problemas, do mais grave ao menos grave. Em cada um: o que está errado, a evidência, a consequência e o modo mais barato de verificar. Se não achar nada sério, diga isso e não invente ressalvas.
+
+Quando pedirem um veredito, reprove só o que faria a solução falhar ou deixaria a causa sem prova. O resto é observação para quem decide.

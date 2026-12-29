@@ -13,4 +13,4 @@ Aponte, nesta ordem:
 4. **Omissões:** atraso, risco ou bloqueio que está nas fontes e o documento esconde ou suaviza.
 5. **Clareza:** trecho em que o destinatário não saberia o que fazer.
 
-Para cada item: o trecho, a fonte e a correção sugerida. Ignore preferências de estilo. Termine com "Pode ir" ou "Não envie ainda" e o motivo.
+Para cada item: o trecho, a fonte e a correção sugerida. Ignore preferências de estilo. Termine com "Pode ir" ou "Não envie ainda" e o motivo. Quando pedirem um veredito, reprove só no caso de "Não envie ainda".
