@@ -1,0 +1,14 @@
+{
+  "nome": "Entrega",
+  "descricao": "Handoff do projeto para quem vai operar depois de você",
+  "entrada": "Quem recebe o projeto e o que essa pessoa já conhece?",
+  "limite_usd": 4,
+  "codigo": "obrigatorio",
+  "passos": [
+    {"id": "operacao", "agente": "fde-investigador"},
+    {"id": "pendencias", "agente": "fde-investigador"},
+    {"id": "handoff", "agente": "fde-redator", "depende": ["operacao", "pendencias"]},
+    {"id": "revisao", "agente": "fde-revisor", "depende": ["handoff"], "revisa": "handoff"},
+    {"id": "aprovar", "checkpoint": "Aprovar o handoff? Os procedimentos estão marcados como não testados: teste os principais antes de entregar.", "depende": ["revisao"], "publica": {"handoff": "handoff.md"}}
+  ]
+}

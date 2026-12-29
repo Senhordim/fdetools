@@ -34,6 +34,17 @@ class TestSquadsProntas(ComWorkspace):
         publica = {k: v for p in d["passos"] for k, v in p.get("publica", {}).items()}
         self.assertEqual(publica, {"escopo": "escopo.md", "solucao": "solucao.md"})
 
+    def test_incidente(self):
+        d = self.carregar("incidente")
+        self.assertEqual((d["limite_usd"], d["codigo"]), (4, "opcional"))
+        self.assertEqual([p["id"] for p in d["passos"]],
+                         ["registros", "codigo", "diagnostico", "critica", "confirmar-causa", "relatorio", "revisao", "aprovar"])
+
+    def test_entrega(self):
+        d = self.carregar("entrega")
+        self.assertEqual((d["limite_usd"], d["codigo"]), (4, "obrigatorio"))
+        self.assertEqual(d["passos"][-1]["publica"], {"handoff": "handoff.md"})
+
 
 if __name__ == "__main__":
     unittest.main()
