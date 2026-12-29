@@ -35,7 +35,7 @@ class ComWorkspace(unittest.TestCase):
 
     def importar_motor(self):
         """Importa os módulos da cópia instalada, para que os caminhos sejam os do projeto de teste."""
-        nomes = ("nucleo", "definicao", "execucao", "agente", "motor")
+        nomes = ("nucleo", "definicao", "execucao", "agente", "isolamento", "construcao", "motor")
         for m in nomes:
             sys.modules.pop(m, None)
         caminho = str(self.base / "motor")

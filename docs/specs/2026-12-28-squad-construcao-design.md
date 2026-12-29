@@ -39,7 +39,7 @@ São duas decisões da pessoa. Duas correções sem sucesso na mesma tarefa paus
 - Barrados: rede (`curl`), leitura do `.env` original por Bash, escrita na home e em `.git/hooks`, e a ferramenta Write fora do worktree.
 - **Não barrado:** escrita por Bash em `/private/tmp/claude-501`, fora do worktree. Causa provável, não confirmada: o sandbox libera a área temporária.
 - `/tmp/claude-<uid>` é a área temporária fixa do sandbox. Dá para bloqueá-la, mas todo comando do agente passa a devolver um erro falso. Fica liberada.
-- `sandbox-exec` isola os comandos do motor no macOS: testes, node e `localhost` funcionam; rede, Docker, `.env`, `.git/hooks` e escrita fora da área são barrados.
+- `sandbox-exec` isola os comandos do motor no macOS: testes, node e `localhost` funcionam; rede (inclusive por IP direto, depois de um ajuste), Docker, `.env`, `.git/hooks` e escrita fora da área são barrados.
 - O commit pelo agente funciona e inclui lixo como `__pycache__` se o `.gitignore` não o cobrir.
 
 ## Desenho
