@@ -18,6 +18,7 @@ CONTRATO_REVISOR = "Reprove só o que impede o uso do documento; o resto vai em 
 
 _ativos = set()
 _trava_ativos = threading.Lock()
+_encerrando = threading.Event()
 
 
 @dataclass
@@ -93,6 +94,8 @@ def chamar(execucao, passo, timeout=TEMPO_LIMITE):
         return Resultado(False, erro=f"Não consegui abrir o Claude Code: {e}")
     with _trava_ativos:
         _ativos.add(processo)
+        if _encerrando.is_set():  # nasceu depois do pedido de encerramento
+            _encerrar(processo)
     try:
         saida, erros = processo.communicate(montar_pedido(execucao, passo), timeout=timeout)
     except subprocess.TimeoutExpired:
@@ -107,6 +110,7 @@ def chamar(execucao, passo, timeout=TEMPO_LIMITE):
 
 def encerrar_todos():
     with _trava_ativos:
+        _encerrando.set()
         for p in _ativos:
             _encerrar(p)
 

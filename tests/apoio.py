@@ -1,5 +1,6 @@
-import json, os, shutil, subprocess, sys, tempfile, unittest
+import importlib, json, os, shutil, subprocess, sys, tempfile, unittest
 from pathlib import Path
+from unittest import mock
 
 REPO = Path(__file__).resolve().parent.parent
 PACOTE = REPO / "pacote"
@@ -31,6 +32,22 @@ class ComWorkspace(unittest.TestCase):
         self.falso = falso
         self.roteiro(roteiro or {})
         self.env.update(PATH=f"{falso / 'bin'}:{self.env['PATH']}", FDE_FALSO=str(falso))
+
+    def importar_motor(self):
+        """Importa os módulos da cópia instalada, para que os caminhos sejam os do projeto de teste."""
+        nomes = ("nucleo", "definicao", "execucao", "agente", "motor")
+        for m in nomes:
+            sys.modules.pop(m, None)
+        caminho = str(self.base / "motor")
+        sys.path.insert(0, caminho); self.addCleanup(sys.path.remove, caminho)
+        for m in nomes:
+            if (self.base / "motor" / f"{m}.py").exists():
+                setattr(self, m, importlib.import_module(m))
+        p = mock.patch.dict(os.environ, self.env); p.start(); self.addCleanup(p.stop)
+
+    def criar_execucao(self, slug="t", entrada="pedido", limite=5, anexos=()):
+        d = self.definicao.carregar(self.base / "squads" / slug, self.raiz / ".claude/agents")
+        return self.execucao.Execucao.criar(slug, d, entrada, limite, anexos)
 
     def roteiro(self, r):
         (self.falso / "roteiro.json").write_text(json.dumps(r))

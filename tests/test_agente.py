@@ -1,4 +1,4 @@
-import importlib, os, sys, time, unittest
+import os, time, unittest
 from unittest import mock
 from apoio import ComWorkspace
 
@@ -14,26 +14,15 @@ class TestAgente(ComWorkspace):
     def setUp(self):
         super().setUp()
         self.claude_falso(); self.squad("t", PASSOS)
-        # Importa o motor da cópia instalada, para que os caminhos sejam os do projeto de teste.
-        for m in ("nucleo", "definicao", "execucao", "agente"):
-            sys.modules.pop(m, None)
-        sys.path.insert(0, str(self.base / "motor")); self.addCleanup(sys.path.remove, str(self.base / "motor"))
-        self.agente = importlib.import_module("agente")
-        self.definicao = importlib.import_module("definicao")
-        self.Execucao = importlib.import_module("execucao").Execucao
-        p = mock.patch.dict(os.environ, self.env); p.start(); self.addCleanup(p.stop)
-
-    def execucao(self, entrada="pedido", anexos=()):
-        d = self.definicao.carregar(self.base / "squads/t", self.raiz / ".claude/agents")
-        return self.Execucao.criar("t", d, entrada, 5, anexos)
+        self.importar_motor()
 
     def chamar(self, passo="escopo", e=None, **k):
-        e = e or self.execucao()
+        e = e or self.criar_execucao()
         return self.agente.chamar(e, self.definicao.passo(e.definicao, passo), **k)
 
     def test_entrada_dificil_chega_intacta(self):
         entrada = "aspas \" ' `x` $HOME ção\nlinha 2 " + "é" * 200_000
-        r = self.chamar(e=self.execucao(entrada))
+        r = self.chamar(e=self.criar_execucao(entrada=entrada))
         self.assertTrue(r.ok, r.erro)
         self.assertIn(entrada, self.chamadas("escopo")[0]["pedido"])
 
@@ -43,7 +32,7 @@ class TestAgente(ComWorkspace):
 
     def test_pedido_traz_caminhos_dos_ancestrais_e_registros(self):
         log = self.raiz / "app.log"; log.write_text("x")
-        e = self.execucao(anexos=[str(log)])
+        e = self.criar_execucao(anexos=[str(log)])
         saida = e.gravar_saida("antes", "TEXTO-DA-SAIDA"); e.passo("antes")["situacao"] = "concluido"
         self.chamar(e=e)
         pedido = self.chamadas("escopo")[0]["pedido"]
@@ -54,20 +43,20 @@ class TestAgente(ComWorkspace):
         self.assertNotIn("TEXTO-DA-SAIDA", pedido)
 
     def test_instrucao_editada_depois_nao_afeta_a_execucao(self):
-        e = self.execucao()
+        e = self.criar_execucao()
         (self.base / "squads/t/passos/escopo.md").write_text("OUTRA")
         self.chamar(e=e)
         self.assertIn("INSTRUCAO escopo", self.chamadas("escopo")[0]["pedido"])
 
     def test_nova_rodada_traz_critica_e_versao_anterior(self):
-        e = self.execucao(); anterior = e.gravar_saida("escopo", "v1")
+        e = self.criar_execucao(); anterior = e.gravar_saida("escopo", "v1")
         e.passo("escopo")["critica"] = "faltou a métrica"
         self.chamar(e=e)
         pedido = self.chamadas("escopo")[0]["pedido"]
         self.assertIn("faltou a métrica", pedido); self.assertIn(str(anterior), pedido)
 
     def test_revisor_recebe_o_alvo_e_responde_veredito(self):
-        e = self.execucao(); alvo = e.gravar_saida("escopo", "v1"); e.passo("escopo")["situacao"] = "concluido"
+        e = self.criar_execucao(); alvo = e.gravar_saida("escopo", "v1"); e.passo("escopo")["situacao"] = "concluido"
         r = self.chamar("rev", e=e)
         self.assertEqual(r.dados["veredito"], "aprovado")
         pedido = self.chamadas("rev")[0]["pedido"]
