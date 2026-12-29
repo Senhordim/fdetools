@@ -14,7 +14,7 @@ from pathlib import Path
 import agente
 import isolamento
 from agente import Resultado
-from nucleo import AGENTES, BASE, RAIZ, Erro
+from nucleo import AGENTES, RAIZ, Erro
 
 TEMPO_PROGRAMADOR = 1800
 TEMPO_TESTES = 600
@@ -80,15 +80,32 @@ def impedimento():
         return "O repositório ainda não tem nenhum commit. Faça o primeiro e rode de novo."
     if git("var", "GIT_COMMITTER_IDENT", ok=False) is None:
         return "O git não sabe quem é você. Configure user.name e user.email."
-    if isolamento.disponivel():
-        return isolamento.disponivel()
+    isolar = isolamento.disponivel()
+    if isolar:
+        return isolar
     if not superpowers():
         return "Falta o plugin superpowers. Instale com: claude plugin install superpowers@claude-plugins-official"
     return ""
 
 
 def nao_commitadas():
-    return bool(git("status", "--porcelain", ok=False))
+    return git("status", "--porcelain", ok=False) or ""
+
+
+def registrar_nao_commitadas(execucao):
+    """Quem planeja lê os arquivos da pessoa, mas a cópia parte do commit: escreve a diferença para ele."""
+    caminho = execucao.nao_commitadas
+    construtores = [p["id"] for p in execucao.definicao["passos"] if p.get("para_cada")]
+    if not construtores or any(execucao.progresso(i) for i in construtores):
+        return  # nada a construir, ou a cópia já existe
+    lista = nao_commitadas()
+    if not lista:
+        caminho.unlink(missing_ok=True)
+        return
+    segredos = [f":(exclude,icase,glob)**/{s}" for s in (".env", ".env.*", "*.pem", "*.key", "*.p12", "*.pfx")]
+    diff = git("diff", "--no-ext-diff", "--no-textconv", "--no-color", "HEAD", "--", ".", *segredos)
+    caminho.write_text("# Mudanças que ainda não estão em nenhum commit\n\n"
+                       f"`??` marca arquivo novo.\n\n```\n{lista}\n```\n\n```diff\n{diff}\n```\n", encoding="utf-8")
 
 
 def caminho_progresso(execucao, passo_id):
@@ -99,18 +116,16 @@ def branch_de(execucao):
     return f"fde/{execucao.estado['id']}"
 
 
-def arvore_de(execucao):
-    return BASE / "arvores" / execucao.estado["id"]
-
-
 def desmontar(execucao):
     """Remove a cópia de trabalho. A branch fica, a menos que não tenha nenhum commit."""
     for p in execucao.definicao["passos"]:
         progresso = execucao.progresso(p["id"])
         if not progresso:
             continue
-        arvore = arvore_de(execucao)
+        arvore = execucao.arvore
         _encerrar_orfaos(arvore)
+        if _confirmar_commit(progresso, branch_de(execucao)):
+            execucao.gravar_progresso(p["id"], progresso)
         shutil.rmtree(_temporaria(arvore), ignore_errors=True)
         git("worktree", "remove", "--force", "--force", str(arvore), ok=False)
         shutil.rmtree(arvore, ignore_errors=True)
@@ -121,9 +136,24 @@ def desmontar(execucao):
         return branch_de(execucao)
 
 
+def _confirmar_commit(p, branch):
+    """Aceita o commit que o motor fez e não chegou a registrar, porque morreu entre um e outro."""
+    gravando = p.pop("gravando", None)
+    if not gravando:
+        return False
+    if git("rev-parse", f"{branch}^", f"{branch}^{{tree}}", ok=False) == f"{p['topo']}\n{gravando['conteudo']}":
+        p["topo"] = git("rev-parse", branch)
+        _marcar_pronta(p["tarefas"][gravando["tarefa"]], p["topo"], gravando["alterados"])
+    return True
+
+
+def _marcar_pronta(tarefa, commit, alterados):
+    tarefa.update(situacao="pronta", critica=None, commit=commit, alterados=alterados)
+
+
 def sobrou(execucao):
     """Se uma limpeza interrompida deixou a cópia ou o registro dela no git."""
-    arvore = arvore_de(execucao)
+    arvore = execucao.arvore
     return arvore.exists() or bool(_registros(arvore))
 
 
@@ -187,7 +217,7 @@ class _Construcao:
         self.plano = execucao.ler_dados(passo["para_cada"])
         self.estado = execucao.passo(passo["id"])
         self.pasta = caminho_progresso(execucao, passo["id"]).parent
-        self.arvore, self.branch = arvore_de(execucao), branch_de(execucao)
+        self.arvore, self.branch = execucao.arvore, branch_de(execucao)
         self.tmp = _temporaria(self.arvore)
         self.p = execucao.progresso(passo["id"])
 
@@ -216,6 +246,8 @@ class _Construcao:
     def _montar(self):
         self.pasta.mkdir(exist_ok=True)
         _encerrar_orfaos(self.arvore)
+        if self.p and _confirmar_commit(self.p, self.branch):
+            self.salvar()
         if self.p and self.arvore.is_dir():
             self.tmp.mkdir(exist_ok=True)
             if self.p.get("testando"):
@@ -252,11 +284,13 @@ class _Construcao:
             return
         if comando:
             self.avisar(f"  preparando: {comando}")
+            # Este comando tem rede. Se a cópia foi refeita no meio do caminho, ele não pode ver código de agente.
+            self.git("checkout", "--quiet", "--force", "--detach", self.p["base"])
             codigo, saida = isolamento.rodar(comando, self.arvore, self.tmp, TEMPO_PREPARAR, rede=True)
             self._parar_se_interrompido()
             if codigo:
                 raise _Pausa("falha", f"O comando de preparar falhou (código {codigo}):\n{_fim(saida)}")
-            self.git("checkout", "--force", self.branch, "--", ".")
+            self.git("checkout", "--quiet", "--force", self.branch)
             novos = self.git("ls-files", "--others", "--exclude-standard", "--directory", "-z")
             self.p["sobras"] = [n for n in novos.split("\0") if n]
         self.p["preparado"] = True
@@ -268,7 +302,9 @@ class _Construcao:
         if self.plano["tem_testes"]:
             codigo, saida = self._testar()
             if codigo and not self.estado["orientacao"]:
-                raise _Pausa("falha", "Os testes já falham antes de qualquer mudança. Corrija e comece de novo, ou "
+                raise _Pausa("falha", "Os testes já falham antes de qualquer mudança. Eles rodam sem rede e "
+                             "sem ver .env, chaves e credenciais: se dependem disso, comece de novo e diga no pedido "
+                             "quais testes rodar. Se é defeito, corrija e comece de novo, ou "
                              f"continue com --orientacao para que esta seja a primeira tarefa.\n{_fim(saida)}")
             if codigo:
                 self.p["tarefas"].insert(0, _nova({
@@ -308,6 +344,8 @@ class _Construcao:
                 raise _Pausa("custo", f"A execução já gastou US$ {gasto:.2f}, e o limite é US$ {limite:.2f}.")
             r = self._chamar(lambda: self._programar(n, tarefa))
             tarefa["resumo"], tarefa["pendencias"] = r.dados["resumo"], r.dados["pendencias"]
+            self._anotar_refs()
+            self._desfazer_repositorios(tarefa)
             self._separar_mudancas()
             alterados = [a for a in self._diff("--cached", "--name-only", "-z", self.p["topo"]).split("\0") if a]
             if not alterados and tarefa["pendencias"]:  # insistir só gastaria mais
@@ -342,6 +380,7 @@ class _Construcao:
 
     def _programar(self, n, tarefa):
         tarefa["rodada"] += 1
+        self.p.setdefault("refs_antes", self._refs())  # já existe se a rodada anterior foi interrompida
         self.salvar()
         lista = "\n".join(f"{i}. {t['titulo']}" + (" (pronta)" if t["situacao"] == "pronta" else " (esta)" if t is tarefa else "")
                           for i, t in enumerate(self.p["tarefas"], 1))
@@ -363,7 +402,8 @@ class _Construcao:
                                 cwd=self.arvore, timeout=TEMPO_PROGRAMADOR, ambiente=_ambiente_do_agente())
 
     def _isolamento_do_agente(self):
-        protegidos = [RAIZ / ".git", self.arvore / ".git", self.arvore / ".claude", self.arvore / ".mcp.json"]
+        comum = git("rev-parse", "--path-format=absolute", "--git-common-dir")  # RAIZ/.git pode ser só um ponteiro
+        protegidos = [RAIZ / ".git", comum, self.arvore / ".git", self.arvore / ".claude", self.arvore / ".mcp.json"]
         # Dentro de um worktree, o Claude Code ainda acharia a configuração local do projeto principal:
         # hooks que não existem na cópia e exceções ao sandbox. Aqui vale só o que está abaixo.
         return {"disableAllHooks": True, "sandbox": {
@@ -384,6 +424,35 @@ class _Construcao:
             f"- Pedido completo da pessoa, só para contexto: {self.execucao.estado['entrada']}",
             "# Entrega\n\n" + agente.CONTRATO])
         return agente.consultar(self.passo["revisor"], pedido, agente.esquema(revisor=True), f"{self.passo['id']}-t{n}-revisao")
+
+    def _refs(self):
+        """Branches e tags do repositório, fora as das construções."""
+        linhas = git("for-each-ref", "--format=%(objectname) %(refname)", "refs/heads", "refs/tags").splitlines()
+        return {nome: commit for commit, nome in (x.split(" ", 1) for x in linhas) if not nome.startswith("refs/heads/fde/")}
+
+    def _anotar_refs(self):
+        """O isolamento impede o agente de criar branches; se um dia falhar, a pessoa fica sabendo."""
+        antes, agora = self.p.pop("refs_antes", {}), self._refs()
+        mudaram = [n.split("/", 2)[2] for n in sorted({*antes, *agora}) if antes.get(n) != agora.get(n)]
+        self.p["refs"] = list(dict.fromkeys(self.p.get("refs", []) + mudaram))
+        self.salvar()
+
+    def _desfazer_repositorios(self, tarefa):
+        """Um repositório dentro da cópia entraria no commit como referência vazia, sem os arquivos."""
+        fora = {self.arvore / s.rstrip("/") for s in self.p["sobras"]}
+        for pasta, pastas, arquivos in os.walk(self.arvore):
+            aqui = Path(pasta)
+            pastas[:] = [p for p in pastas if p not in SOBRAS and aqui / p not in fora]
+            interno = aqui / ".git"
+            if ".git" in pastas:
+                pastas.remove(".git")
+            elif ".git" not in arquivos:
+                continue
+            relativo = aqui.relative_to(self.arvore)
+            if aqui == self.arvore or self.git("check-ignore", "--quiet", "--", str(relativo), ok=False) is not None:
+                continue
+            shutil.rmtree(interno) if interno.is_dir() and not interno.is_symlink() else interno.unlink()
+            tarefa["pendencias"].append(f"O programador criou um repositório git em `{relativo}`. O motor manteve só os arquivos.")
 
     def _separar_mudancas(self):
         """Põe no índice o que mudou desde o último commit do motor, mesmo que o agente tenha mexido no git."""
@@ -407,9 +476,13 @@ class _Construcao:
 
     def _gravar(self, tarefa, alterados):
         if alterados:
+            self.p["gravando"] = {"tarefa": self.p["tarefas"].index(tarefa), "conteudo": self.git("write-tree"),
+                                  "alterados": alterados}
+            self.salvar()
             self.git("commit", "--quiet", "--no-verify", "-m", " ".join(tarefa["titulo"].split()))
             self.p["topo"] = self.git("rev-parse", "HEAD")
-        tarefa.update(situacao="pronta", critica=None, commit=self.p["topo"] if alterados else None, alterados=alterados)
+            del self.p["gravando"]
+        _marcar_pronta(tarefa, self.p["topo"] if alterados else None, alterados)
         self.salvar()
 
     # --- relatório ---
@@ -420,6 +493,7 @@ class _Construcao:
         completo.write_text(self._diff(self.p["base"], self.p["topo"]) + "\n", encoding="utf-8")
         linhas = ["# Relatório da construção", "", f"**Branch:** `{branch}`, criada a partir de `{base}`. Nada foi enviado.",
                   f"**Testes:** `{self.plano['comandos']['testar']}` passou depois de cada tarefa, rodado pelo motor.",
+                  "**Commits:** em seu nome, sem assinatura e sem rodar os hooks do repositório.",
                   "", "## O que foi feito"]
         previstos = {os.path.normpath(a) for t in tarefas for a in t["arquivos"]}
         extras = []
@@ -434,8 +508,12 @@ class _Construcao:
         pendencias = list(dict.fromkeys(p for t in tarefas for p in t["pendencias"]))
         if pendencias:
             linhas += ["", "## Avisos do programador", "", *[f"- {p}" for p in pendencias]]
+        if self.p.get("refs"):
+            linhas += ["", "## Branches e tags que mudaram durante a construção", "",
+                       "Se não foi você, confira: o programador não deveria conseguir mexer nelas.", "",
+                       *[f"- `{r}`" for r in self.p["refs"]]]
         linhas += ["", "## Para conferir", "", "```bash", f"git log --stat {base}..{branch}", f"git diff {base}..{branch}", "```",
-                   "", f"Mudança completa: {completo}", f"Código pronto, até a sua decisão: {self.arvore}"]
+                   "", f"Mudança completa: {completo}"]
         return {"documento": "\n".join(linhas), "pendencias": pendencias[:5],
                 "resumo": f"{len(tarefas)} tarefa(s) pronta(s) na branch {branch}, com os testes passando."}
 

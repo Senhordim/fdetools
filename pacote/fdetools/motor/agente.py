@@ -9,7 +9,7 @@ import time
 from dataclasses import dataclass, field
 from tempfile import TemporaryFile
 
-from definicao import ancestrais, plano_em_texto, plano_invalido
+from definicao import ancestrais, dependentes, plano_em_texto, plano_invalido
 from nucleo import BASE, RAIZ, REGISTROS
 
 TEMPO_LIMITE = 600
@@ -84,6 +84,13 @@ def montar_pedido(execucao, passo):
             pergunta = next(p.get("checkpoint") for p in execucao.definicao["passos"] if p["id"] == i)
             tipo = f"resposta da pessoa a \"{pergunta}\"" if pergunta else "resultado do passo"
             fontes.append(f"- {tipo} ({i}): {caminho}")
+    para_cada = [p["id"] for p in execucao.definicao["passos"] if p.get("para_cada")]
+    anteriores = ancestrais(execucao.definicao, passo["id"])
+    if any(i in anteriores and execucao.progresso(i) for i in para_cada):
+        fontes.append(f"- Código já com a mudança construída: {execucao.arvore}")
+    elif execucao.nao_commitadas.exists() and any(i in dependentes(execucao.definicao, passo["id"]) for i in para_cada):
+        fontes.append("- Mudanças que a pessoa ainda não commitou. Você as vê nos arquivos, mas a construção parte do "
+                      f"último commit e não as terá; não conte com elas: {execucao.nao_commitadas}")
     fontes += [f"- Anexo trazido pela pessoa: {a}" for a in execucao.anexos()]
     fontes += [f"- Registro do projeto: {REGISTROS / r}"
                for r in ("projeto.md", "decisoes.md", "acoes.md", "reunioes", "documentos")]

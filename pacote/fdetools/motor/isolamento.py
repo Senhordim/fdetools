@@ -29,11 +29,25 @@ NAO_VISITAR = {".git", ".fdetools", "node_modules", ".venv", "venv", "__pycache_
 def disponivel():
     """Vazio se dá para isolar; senão, o que falta."""
     if sys.platform == "darwin":
-        return "" if shutil.which("sandbox-exec") else "O sandbox-exec do macOS não foi encontrado."
+        if not shutil.which("sandbox-exec"):
+            return "O sandbox-exec do macOS não foi encontrado."
+        return _experimentar(["sandbox-exec", "-p", "(version 1)(allow default)", "true"])
     if sys.platform.startswith("linux"):
         falta = [p for p in ("bwrap", "socat") if not shutil.which(p)]  # socat: exigido pelo Claude Code
-        return f"Instale o que falta para isolar os comandos: {', '.join(falta)}" if falta else ""
+        if falta:
+            return f"Instale o que falta para isolar os comandos: {', '.join(falta)}"
+        return _experimentar(["bwrap", "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "--tmpfs", "/run",
+                              "--unshare-pid", "--unshare-net", "true"])
     return "Este sistema não tem isolamento de comandos."
+
+
+def _experimentar(comando):
+    """Estar instalado não basta: o sistema, um contêiner ou outro isolamento por fora podem recusar."""
+    try:
+        r = subprocess.run(comando, stdin=subprocess.DEVNULL, capture_output=True, text=True, errors="replace", timeout=20)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return f"O isolamento de comandos não funciona aqui: {e}"
+    return f"O isolamento de comandos não funciona aqui: {r.stderr.strip()[-300:]}" if r.returncode else ""
 
 
 def sem_segredos(manter=()):

@@ -83,6 +83,13 @@ class TestIsolamento(ComWorkspace):
         codigo, saida = self.rodar("echo RODANDO-test_x; sleep 30", timeout=1.5)
         self.assertEqual(codigo, 124); self.assertIn("RODANDO-test_x", saida)
 
+    def test_isolamento_instalado_que_nao_funciona_e_recusado(self):
+        pasta = self.raiz / "bin"; pasta.mkdir()
+        for nome in ("sandbox-exec", "bwrap", "socat"):
+            (pasta / nome).write_text("#!/bin/sh\necho SEM-PERMISSAO >&2; exit 1\n"); (pasta / nome).chmod(0o755)
+        os.environ["PATH"] = f"{pasta}:{os.environ['PATH']}"
+        self.assertIn("SEM-PERMISSAO", self.isolamento.disponivel())
+
     @unittest.skipUnless(sys.platform == "darwin", "só no macOS")
     def test_macos_nao_abre_programa_fora_do_isolamento(self):
         app = self.arvore / "A.app/Contents/MacOS"; app.mkdir(parents=True)

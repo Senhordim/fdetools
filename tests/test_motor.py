@@ -177,6 +177,12 @@ class TestMotor(ComWorkspace):
         with self.assertRaises(ProcessLookupError):
             os.kill(self.chamadas("a")[0]["pid"], 0)
 
+    def test_squad_que_nao_constroi_dispensa_o_git(self):
+        def sem_git(*a, **k):
+            raise FileNotFoundError("git")
+        self.preparar([ag("a")]); self.construcao.git = sem_git
+        self.assertEqual(self.executar()["situacao"], "concluida")
+
 
 if __name__ == "__main__":
     unittest.main()

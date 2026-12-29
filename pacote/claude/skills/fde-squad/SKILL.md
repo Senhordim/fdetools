@@ -32,7 +32,7 @@ Falha ou limite de custo: explique o que houve e pergunte antes de continuar ou 
 
 ## Delegar código: `construcao`
 
-Junte o pedido e como a pessoa saberá que ficou pronto. Se houver escopo ou solução aprovados, diga na entrada. A squad parte do último commit: avise se houver mudanças não commitadas que importam.
+Junte o pedido e como a pessoa saberá que ficou pronto. Se houver escopo ou solução aprovados, diga na entrada. A squad parte do último commit: avise se houver mudanças não commitadas que importam. Os commits saem sem assinatura e sem rodar os hooks do repositório.
 
 - **Aprovar o plano:** mostre as tarefas e os comandos exatos que o motor vai rodar. É a única parada antes de o código ficar pronto.
 - **Parou por falha:** explique a causa e proponha um recado. Com o ok, use `continuar --orientacao -`, com `<<'FIM'`.
@@ -62,7 +62,7 @@ Campos da squad: `nome`, `descricao`, `entrada` (pergunta feita a quem roda), `l
 | `requer_codigo` | Pula o passo se o projeto não tiver código |
 | `aceita_resposta` | No checkpoint: a resposta da pessoa segue para os próximos passos |
 | `produz` | `"tarefas"`: o agente entrega uma lista de tarefas e os comandos de preparar e testar |
-| `para_cada` | O passo que produziu as tarefas. O agente, `fde-programador`, faz uma por vez em cópia isolada, e o motor testa e grava. Exige `revisor`, um checkpoint depois do plano e `codigo: "obrigatorio"` |
+| `para_cada` | O passo que produziu as tarefas. O agente, `fde-programador`, faz uma por vez em cópia isolada, e o motor testa e grava. No máximo um por squad. Exige `revisor`, um checkpoint depois do plano e `codigo: "obrigatorio"` |
 | `revisor` | Junto de `para_cada`: o agente que revisa cada tarefa |
 | `publica` | No checkpoint: `{"passo": "arquivo.md"}` copia o documento aprovado para os registros |
 

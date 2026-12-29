@@ -105,6 +105,9 @@ def _problemas_dos_passos(passos, pasta_squad, pasta_agentes):
         return [f"há um ciclo entre os passos: {', '.join(ciclo)}"]
 
     definicao = {"passos": passos}
+    construtores = [p["id"] for p in passos if p.get("para_cada")]
+    if len(construtores) > 1:
+        erros.append(f"{', '.join(construtores)}: use um só passo com para_cada, porque há uma cópia de trabalho por execução")
     revisados = {}
     for p in passos:
         alvo = p.get("revisa")

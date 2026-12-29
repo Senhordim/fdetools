@@ -84,6 +84,10 @@ class TestDefinicao(unittest.TestCase):
         p = self.construcao(); p[1]["depende"] = []; p[2]["depende"] = ["ok", "plano"]
         self.recusa("fazer", "checkpoint")
 
+    def test_so_um_para_cada_por_squad(self):
+        passos = self.construcao(); passos.append({**passos[2], "id": "refazer", "depende": ["fazer"]})
+        (self.squad / "passos/refazer.md").write_text("x"); self.recusa("fazer, refazer", "um só")
+
     def test_para_cada_exige_codigo(self):
         self.construcao(); self.d["codigo"] = "opcional"; self.recusa("obrigatorio")
 

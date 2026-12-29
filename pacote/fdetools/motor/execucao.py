@@ -8,7 +8,7 @@ from contextlib import contextmanager
 from datetime import date, datetime
 from pathlib import Path
 
-from nucleo import EXECUCOES, REGISTROS, Erro
+from nucleo import BASE, EXECUCOES, REGISTROS, Erro
 
 TERMINADAS = ("concluida", "cancelada")
 
@@ -56,6 +56,15 @@ def passo_novo():
 class Execucao:
     def __init__(self, pasta, definicao, estado):
         self.pasta, self.definicao, self.estado = pasta, definicao, estado
+
+    @property
+    def arvore(self):
+        """A cópia de trabalho de uma construção; só existe até a pessoa receber a branch."""
+        return BASE / "arvores" / self.estado["id"]
+
+    @property
+    def nao_commitadas(self):
+        return self.pasta / "nao-commitadas.md"
 
     @classmethod
     def criar(cls, slug_squad, definicao, entrada, limite_usd, anexos=()):

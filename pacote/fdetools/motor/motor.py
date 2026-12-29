@@ -22,6 +22,7 @@ def executar(execucao, avisar):
             return  # só uma decisão da pessoa muda isso
         e.update(situacao="rodando", pausa=None)
         execucao.salvar()
+        construcao.registrar_nao_commitadas(execucao)
         _Rodada(execucao, avisar).rodar()
 
 

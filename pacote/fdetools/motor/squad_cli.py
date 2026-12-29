@@ -304,6 +304,8 @@ def _decisao(e, pausa, id_):
     for i in a_ler:
         linhas.append(f"  {e.caminho_saida(i)}")
         linhas += [f"    pendência: {x}" for x in e.passo(i)["pendencias"]]
+        if e.progresso(i):
+            linhas.append(f"    código para experimentar, até a sua decisão: {e.arvore}")
     resposta = " --resposta \"...\"" if p.get("aceita_resposta") else ""
     linhas += ["", f"Aprovar:  {FDE} aprovar {id_}{resposta}", f"Devolver: {FDE} rejeitar {id_} --motivo \"...\""]
     return linhas
