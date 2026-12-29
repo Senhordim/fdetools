@@ -1,6 +1,7 @@
 """O que os outros módulos compartilham: caminhos do projeto, erros e datas."""
 import os
 import re
+import shutil
 from datetime import datetime
 from pathlib import Path
 
@@ -30,6 +31,14 @@ def validar_data(texto):
         return datetime.strptime(texto, "%Y-%m-%d").date()
     except ValueError:
         raise Erro(f"Data inválida: '{texto}'. Use AAAA-MM-DD.") from None
+
+
+def garantir_registros():
+    """Cria os registros que faltam, como em um clone de projeto compartilhado."""
+    for modelo in (BASE / "modelos" / "registros").glob("*.md"):
+        if not (REGISTROS / modelo.name).exists():
+            REGISTROS.mkdir(exist_ok=True)
+            shutil.copy(modelo, REGISTROS / modelo.name)
 
 
 def tem_codigo():

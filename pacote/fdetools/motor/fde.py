@@ -5,7 +5,7 @@ import re
 import sys
 from datetime import date, timedelta
 
-from nucleo import BASE, REGISTROS, Erro, limpar, validar_data
+from nucleo import BASE, REGISTROS, Erro, garantir_registros, limpar, validar_data
 
 ACAO = re.compile(r"^- \[( |x)\] (A-\d+) \| (.*?) \| (.*?) \| (.*?) \| (.*)$")
 
@@ -145,6 +145,7 @@ def montar_parser():
 if __name__ == "__main__":
     args = montar_parser().parse_args()
     try:
+        garantir_registros()
         args.func(args)
     except (Erro, OSError) as e:
         print(f"Erro: {e}", file=sys.stderr)

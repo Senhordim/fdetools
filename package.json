@@ -1,0 +1,14 @@
+{
+  "name": "fdetools",
+  "version": "0.2.0",
+  "description": "Squads de agentes para o dia a dia de um Forward Deployed Engineer, dentro do seu projeto e do Claude Code",
+  "type": "module",
+  "bin": { "fdetools": "bin/fdetools.js" },
+  "files": ["bin", "instalador", "pacote"],
+  "scripts": { "test": "tests/rodar.sh" },
+  "engines": { "node": ">=20" },
+  "keywords": ["claude-code", "fde", "forward-deployed-engineer", "multi-agent"],
+  "author": "Diego Collares",
+  "license": "MIT",
+  "repository": { "type": "git", "url": "git+https://github.com/Senhordim/fdetools.git" }
+}
