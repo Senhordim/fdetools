@@ -1,0 +1,181 @@
+"""Uma execução de squad em disco. estado.json é a fonte da verdade."""
+import fcntl
+import hashlib
+import json
+import os
+import shutil
+from contextlib import contextmanager
+from datetime import date, datetime
+from pathlib import Path
+
+from nucleo import EXECUCOES, REGISTROS, Erro
+
+TERMINADAS = ("concluida", "cancelada")
+
+
+def agora():
+    return datetime.now()
+
+
+def carimbo():
+    return agora().isoformat(timespec="seconds")
+
+
+def _livre(caminho):
+    """O próprio caminho, ou o primeiro nome-2, nome-3... que não existe."""
+    n, candidato = 2, caminho
+    while candidato.exists():
+        candidato = caminho.with_name(f"{caminho.stem}-{n}{caminho.suffix}")
+        n += 1
+    return candidato
+
+
+def _hash(caminho):
+    return hashlib.sha256(caminho.read_bytes()).hexdigest()
+
+
+def _gravar_json(caminho, dados):
+    temporario = caminho.with_suffix(".tmp")
+    with open(temporario, "w", encoding="utf-8") as f:
+        json.dump(dados, f, ensure_ascii=False, indent=2)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(temporario, caminho)
+
+
+def _ler_json(caminho):
+    return json.loads(caminho.read_text(encoding="utf-8"))
+
+
+def passo_novo():
+    return {"situacao": "pendente", "versao": 0, "voltas": 0, "custo_usd": 0, "inicio": None,
+            "fim": None, "session_id": None, "resumo": "", "pendencias": [], "veredito": None,
+            "critica": None, "hash": None, "ressalva": None}
+
+
+class Execucao:
+    def __init__(self, pasta, definicao, estado):
+        self.pasta, self.definicao, self.estado = pasta, definicao, estado
+
+    @classmethod
+    def criar(cls, slug_squad, definicao, entrada, limite_usd, anexos=()):
+        _conferir_anexos(anexos)
+        EXECUCOES.mkdir(parents=True, exist_ok=True)
+        base = f"{agora():%Y-%m-%d-%H%M}-{slug_squad}"
+        pasta, n = EXECUCOES / base, 2
+        while True:
+            try:
+                pasta.mkdir()  # falha se existir: dois comandos simultâneos não dividem a pasta
+                break
+            except FileExistsError:
+                pasta, n = EXECUCOES / f"{base}-{n}", n + 1
+        _gravar_json(pasta / "definicao.json", definicao)
+        estado = {
+            "id": pasta.name, "squad": slug_squad, "entrada": entrada, "limite_usd": limite_usd,
+            "situacao": "rodando", "pausa": None, "criada": carimbo(),
+            "passos": {p["id"]: passo_novo() for p in definicao["passos"]},
+        }
+        execucao = cls(pasta, _ler_json(pasta / "definicao.json"), estado)
+        execucao.anexar(anexos)
+        execucao.salvar()
+        return execucao
+
+    @classmethod
+    def abrir(cls, pasta):
+        try:
+            return cls(pasta, _ler_json(pasta / "definicao.json"), _ler_json(pasta / "estado.json"))
+        except FileNotFoundError:
+            raise Erro(f"Execução '{pasta.name}' não encontrada.") from None
+        except json.JSONDecodeError:
+            raise Erro(f"Os arquivos da execução '{pasta.name}' estão corrompidos.") from None
+
+    @staticmethod
+    def todas():
+        if not EXECUCOES.is_dir():
+            return []
+        achadas = []
+        for p in sorted(EXECUCOES.glob("*/estado.json")):
+            try:
+                achadas.append(Execucao.abrir(p.parent))
+            except Erro:
+                pass  # uma execução corrompida não pode travar as outras
+        return achadas
+
+    @staticmethod
+    def pendentes():
+        return [e for e in Execucao.todas() if e.estado["situacao"] not in TERMINADAS]
+
+    def salvar(self):
+        _gravar_json(self.pasta / "estado.json", self.estado)
+
+    @contextmanager
+    def trava(self):
+        """Um processo por vez. O sistema libera a trava se o processo morrer."""
+        with open(self.pasta / "trava.pid", "a+", encoding="utf-8") as f:
+            try:
+                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except OSError:
+                f.seek(0)
+                raise Erro(f"Esta execução já está em andamento (processo {f.read().strip()}).") from None
+            f.truncate(0)
+            f.write(str(os.getpid()))
+            f.flush()
+            self.estado = _ler_json(self.pasta / "estado.json")  # pode ter mudado desde o abrir
+            for p in self.estado["passos"].values():
+                if p["situacao"] == "rodando":  # quem rodava morreu: a trava é nossa
+                    p["situacao"] = "pendente"
+            yield
+
+    def passo(self, passo_id):
+        return self.estado["passos"][passo_id]
+
+    def custo(self):
+        return sum(p["custo_usd"] for p in self.estado["passos"].values())
+
+    def caminho_saida(self, passo_id):
+        versao = self.passo(passo_id)["versao"]
+        return self.pasta / passo_id / f"v{versao}.md" if versao else None
+
+    def gravar_saida(self, passo_id, texto):
+        p = self.passo(passo_id)
+        p["versao"] += 1
+        caminho = self.caminho_saida(passo_id)
+        caminho.parent.mkdir(exist_ok=True)
+        caminho.write_text(texto.rstrip("\n") + "\n", encoding="utf-8")
+        p["hash"] = _hash(caminho)
+        return caminho
+
+    def mudou_desde_revisao(self, passo_id):
+        caminho = self.caminho_saida(passo_id)
+        return bool(caminho) and (not caminho.exists() or _hash(caminho) != self.passo(passo_id)["hash"])
+
+    def aceitar_edicao(self, passo_id):
+        self.passo(passo_id)["hash"] = _hash(self.caminho_saida(passo_id))
+
+    def anexos(self):
+        pasta = self.pasta / "anexos"
+        return sorted(pasta.iterdir()) if pasta.is_dir() else []
+
+    def anexar(self, caminhos):
+        _conferir_anexos(caminhos)
+        for c in caminhos:
+            destino = self.pasta / "anexos"
+            destino.mkdir(exist_ok=True)
+            shutil.copy(Path(c).expanduser(), _livre(destino / Path(c).name))
+
+    def publicar(self, passo_id, nome):
+        origem = self.caminho_saida(passo_id)
+        destino = REGISTROS / "documentos" / nome
+        destino.parent.mkdir(parents=True, exist_ok=True)
+        if destino.exists():
+            if _hash(destino) == _hash(origem):
+                return destino
+            destino.rename(_livre(destino.with_name(f"{destino.stem}-{date.today()}{destino.suffix}")))
+        shutil.copy(origem, destino)
+        return destino
+
+
+def _conferir_anexos(caminhos):
+    for c in caminhos:
+        if not Path(c).expanduser().is_file():
+            raise Erro(f"Anexo não encontrado ou não é um arquivo: {c}")
