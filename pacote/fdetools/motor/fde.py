@@ -1,0 +1,151 @@
+#!/usr/bin/env python3
+"""CLI do fdetools: ações, decisões e squads do projeto."""
+import argparse
+import re
+import sys
+from datetime import date, timedelta
+
+from nucleo import BASE, REGISTROS, Erro, limpar, validar_data
+
+ACAO = re.compile(r"^- \[( |x)\] (A-\d+) \| (.*?) \| (.*?) \| (.*?) \| (.*)$")
+
+
+def ler_acoes():
+    """Devolve (ações, linhas de checklist que não seguem o formato)."""
+    acoes, ilegiveis = [], []
+    for linha in (REGISTROS / "acoes.md").read_text(encoding="utf-8").splitlines():
+        m = ACAO.match(linha)
+        if m:
+            feito, id_, dono, prazo, texto, origem = m.groups()
+            try:
+                quando = None if prazo == "-" else validar_data(prazo)
+            except Erro:
+                ilegiveis.append(linha)
+                continue
+            acoes.append({"feita": feito == "x", "id": id_, "dono": dono,
+                          "prazo": quando, "texto": texto, "origem": origem})
+        elif linha.lstrip().startswith("- ["):
+            ilegiveis.append(linha)
+    return acoes, ilegiveis
+
+
+def proximo_id(arquivo, letra):
+    usados = [int(n) for n in re.findall(rf"\b{letra}-(\d+)\b", arquivo.read_text(encoding="utf-8"))]
+    return f"{letra}-{max(usados, default=0) + 1:03d}"
+
+
+def anexar(arquivo, bloco):
+    atual = arquivo.read_text(encoding="utf-8")
+    arquivo.write_text(atual.rstrip("\n") + "\n" + bloco + "\n", encoding="utf-8")
+
+
+def mostrar(a):
+    prazo = a["prazo"].isoformat() if a["prazo"] else "sem prazo"
+    origem = f" (origem: {a['origem']})" if a["origem"] != "-" else ""
+    return f"  {a['id']}  {prazo}  [{a['dono']}] {a['texto']}{origem}"
+
+
+def avisar_ilegiveis(linhas):
+    if linhas:
+        print("\nATENÇÃO: linhas de acoes.md fora do formato (não entram nas contas):")
+        print("\n".join(f"  {l}" for l in linhas))
+
+
+def cmd_acao_add(a):
+    texto = limpar(a.texto)
+    if not texto:
+        raise Erro("Descreva a ação.")
+    prazo = validar_data(a.prazo).isoformat() if a.prazo else "-"
+    arq = REGISTROS / "acoes.md"
+    id_ = proximo_id(arq, "A")
+    anexar(arq, f"- [ ] {id_} | {limpar(a.dono) or 'eu'} | {prazo} | {texto} | {limpar(a.origem) or '-'}")
+    print(f"{id_} registrada")
+
+
+def cmd_acao_feita(a):
+    arq = REGISTROS / "acoes.md"
+    linhas = arq.read_text(encoding="utf-8").splitlines()
+    for i, linha in enumerate(linhas):
+        m = ACAO.match(linha)
+        if m and m.group(2) == a.id.upper():
+            linhas[i] = linha.replace("- [ ]", "- [x]", 1)
+            arq.write_text("\n".join(linhas) + "\n", encoding="utf-8")
+            print(f"{a.id.upper()} concluída")
+            return
+    raise Erro(f"Ação {a.id} não encontrada.")
+
+
+def cmd_acao_lista(a):
+    acoes, ilegiveis = ler_acoes()
+    abertas = [x for x in acoes if not x["feita"]]
+    print("\n".join(mostrar(x) for x in abertas) or "Nenhuma ação aberta.")
+    avisar_ilegiveis(ilegiveis)
+
+
+def cmd_decisao(a):
+    arq = REGISTROS / "decisoes.md"
+    id_ = proximo_id(arq, "D")
+    anexar(arq, f"\n## {id_} · {date.today()} · {limpar(a.texto)}\n\n"
+                f"- **Motivo:** {limpar(a.motivo) or 'não informado'}\n"
+                f"- **Quem decidiu:** {limpar(a.quem) or 'não informado'}\n"
+                f"- **Origem:** {limpar(a.origem) or 'não informada'}")
+    print(f"{id_} registrada")
+
+
+def cmd_resumo(a):
+    hoje = validar_data(a.hoje) if a.hoje else date.today()
+    acoes, ilegiveis = ler_acoes()
+    abertas = [x for x in acoes if not x["feita"]]
+    limite = hoje + timedelta(days=7)
+    com_prazo = sorted((x for x in abertas if x["prazo"]), key=lambda x: x["prazo"])
+    grupos = [
+        ("ATRASADAS", [x for x in com_prazo if x["prazo"] < hoje]),
+        ("HOJE", [x for x in com_prazo if x["prazo"] == hoje]),
+        ("PRÓXIMOS 7 DIAS", [x for x in com_prazo if hoje < x["prazo"] <= limite]),
+        ("DEPOIS", [x for x in com_prazo if x["prazo"] > limite]),
+        ("SEM PRAZO", [x for x in abertas if not x["prazo"]]),
+    ]
+    print(f"Hoje: {hoje} | {len(abertas)} ações abertas")
+    for titulo, itens in grupos:
+        if itens:
+            print(f"\n{titulo}")
+            print("\n".join(mostrar(x) for x in itens))
+    avisar_ilegiveis(ilegiveis)
+
+
+def cmd_sessao(a):
+    """Chamado pelo hook SessionStart: o que for impresso entra no contexto."""
+    print((BASE / "regras.md").read_text(encoding="utf-8"))
+    print("# Situação do projeto\n")
+    a.hoje = None
+    cmd_resumo(a)
+
+
+def montar_parser():
+    ap = argparse.ArgumentParser(prog=".fdetools/fde", description=__doc__)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+
+    def comando(pai, nome, func, ajuda, *args):
+        c = pai.add_parser(nome, help=ajuda)
+        for arg in args:
+            c.add_argument(arg)
+        c.set_defaults(func=func)
+        return c
+
+    comando(sub, "resumo", cmd_resumo, "ações abertas, por prazo", "--hoje")
+    comando(sub, "decisao", cmd_decisao, "registra uma decisão", "texto", "--motivo", "--quem", "--origem")
+    comando(sub, "sessao", cmd_sessao, "regras e situação, para o início da conversa")
+    acao = sub.add_parser("acao", help="ações do projeto").add_subparsers(dest="sub", required=True)
+    comando(acao, "add", cmd_acao_add, "registra uma ação", "texto", "--dono", "--prazo", "--origem")
+    comando(acao, "feita", cmd_acao_feita, "conclui uma ação", "id")
+    comando(acao, "lista", cmd_acao_lista, "lista as ações abertas")
+    return ap
+
+
+if __name__ == "__main__":
+    args = montar_parser().parse_args()
+    try:
+        args.func(args)
+    except (Erro, OSError) as e:
+        print(f"Erro: {e}", file=sys.stderr)
+        sys.exit(1)
