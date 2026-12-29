@@ -124,7 +124,8 @@ class TestMotor(ComWorkspace):
 
     def processo(self):
         return subprocess.Popen([sys.executable, "-c",
-            "import sys; sys.path.insert(0, sys.argv[1]); from pathlib import Path\n"
+            "import signal, sys; sys.path.insert(0, sys.argv[1]); from pathlib import Path\n"
+            "signal.signal(signal.SIGINT, signal.default_int_handler)  # o shell o ignora em segundo plano\n"
             "import motor; from execucao import Execucao\n"
             "motor.executar(Execucao.abrir(Path(sys.argv[2])), print)",
             str(self.base / "motor"), str(self.e.pasta)], env=self.env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
