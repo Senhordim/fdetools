@@ -37,5 +37,44 @@ class TestAcoesDeRisco(ComWorkspace):
         self.assertEqual(r.returncode, 2)
 
 
+class TestExecucoes(ComWorkspace):
+    ESTADO = ".fdetools/execucoes/e/estado.json"
+
+    def test_decidir_pela_pessoa_pede_confirmacao(self):
+        for c in (".fdetools/fde squad aprovar", ".fdetools/fde squad rejeitar --motivo x",
+                  "cd /x && '/a b/.fdetools/fde' squad aprovar", "python3 .fdetools/motor/fde.py squad  aprovar e"):
+            self.assertEqual(self.guarda("Bash", command=c), "ask", c)
+        for c in (".fdetools/fde squad status", ".fdetools/fde squad rodar t 'pedido'"):
+            self.assertIsNone(self.guarda("Bash", command=c), c)
+
+    def test_agente_do_motor_nao_comanda_squads(self):
+        self.env["FDE_AGENTE"] = "1"
+        for c in ("aprovar", "rodar t p", "status"):
+            self.assertEqual(self.guarda("Bash", command=f".fdetools/fde squad {c}"), "deny", c)
+
+    def test_conversa_nao_escreve_em_execucoes(self):
+        for alvo in (self.ESTADO, ".fdetools/execucoes/e/definicao.json", ".fdetools/execucoes/e/escopo/v1.md"):
+            for f in ("Write", "Edit"):
+                self.assertEqual(self.guarda(f, file_path=str(self.raiz / alvo)), "deny", alvo)
+        self.assertEqual(self.guarda("Edit", file_path="../execucoes/e/estado.json", cwd=self.base / "motor"), "deny")
+        self.assertIsNone(self.guarda("Read", file_path=str(self.raiz / self.ESTADO)))
+        self.assertIsNone(self.guarda("Write", file_path=str(self.registros / "projeto.md")))
+        self.assertIsNone(self.guarda("Write", file_path=str(self.raiz / "src/execucoes/a.py")))
+
+    def test_bash_so_le_execucoes(self):
+        e = self.ESTADO
+        for c in (f"cat {e}", f"cat {e} | grep x | head -3", f"ls .fdetools/execucoes 2>/dev/null",
+                  f"diff {e} {e}", f".fdetools/fde squad rodar t p --anexo {e}", "rm src/execucoes/a.py"):
+            self.assertIsNone(self.guarda("Bash", command=c), c)
+        for c in (f"echo x > {e}", f"sed -i s/a/b/ {e}", f"rm {e}", f"python3 -c 'open(\"{e}\",\"w\")'",
+                  f"cat a >> {e}", f"cat {e} && mv a {e}", f"cat $(rm {e})", f"cat x | tee {e}"):
+            self.assertEqual(self.guarda("Bash", command=c), "deny", c)
+
+    def test_bash_de_dentro_da_pasta_de_execucoes(self):
+        dentro = self.base / "execucoes/e"; dentro.mkdir(parents=True)
+        self.assertEqual(self.guarda("Bash", command="echo x > estado.json", cwd=dentro), "deny")
+        self.assertIsNone(self.guarda("Bash", command="cat estado.json", cwd=dentro))
+
+
 if __name__ == "__main__":
     unittest.main()

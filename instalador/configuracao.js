@@ -5,10 +5,12 @@ import path from 'node:path';
 import { ErroDeUso } from './comum.js';
 
 const MARCA = '.fdetools/';
-const LEITURA = ['resumo', 'acao', 'decisao'];
+const LIVRES = ['resumo', 'acao', 'decisao', 'squad lista', 'squad status', 'squad validar'];
+const DA_PESSOA = ['squad aprovar', 'squad rejeitar']; // rodar e continuar seguem a regra normal: gastam dinheiro
+const regra = (c) => `Bash(.fdetools/fde ${c}:*)`;
 
 export const NOSSA = {
-  permissions: { allow: LEITURA.map((c) => `Bash(.fdetools/fde ${c}:*)`) },
+  permissions: { allow: LIVRES.map(regra), ask: DA_PESSOA.map(regra) },
   hooks: {
     PreToolUse: [{
       matcher: 'Bash|Write|Edit|NotebookEdit|mcp__.*',

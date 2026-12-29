@@ -158,3 +158,12 @@ test('o CLI instalado e os hooks rodam num caminho com espaço', (t) => {
   assert.equal(JSON.parse(trava.stdout).hookSpecificOutput.permissionDecision, 'ask');
   assert.equal(git(d, 'status', '--porcelain'), '');
 });
+
+test('permissões: consultar é livre, decidir pela pessoa pergunta', (t) => {
+  const d = pasta(t);
+  rodar(d, ['init']);
+  const p = lerJson(d, LOCAL).permissions;
+  for (const c of ['lista', 'status', 'validar']) assert.ok(p.allow.includes(`Bash(.fdetools/fde squad ${c}:*)`), c);
+  for (const c of ['aprovar', 'rejeitar']) assert.ok(p.ask.includes(`Bash(.fdetools/fde squad ${c}:*)`), c);
+  assert.ok(![...p.allow, ...p.ask].some((r) => /rodar|continuar/.test(r)));
+});

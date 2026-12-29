@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
-"""Hook PreToolUse: pede confirmação para ações com efeito externo.
+"""Hook PreToolUse: confirma ações com efeito externo e protege as execuções de squads.
 
 É uma trava contra engano, não um sandbox: um comando montado de propósito
 (variáveis, scripts) consegue contorná-la.
 """
 import json
+import os
 import re
 import sys
+
+from nucleo import EXECUCOES
 
 # Entre o programa e o verbo pode haver opções, mas não outro comando.
 MEIO = r"\b[^|;&\n]*?\s"
@@ -32,6 +35,11 @@ MCP_ESCREVE = {"send", "create", "update", "delete", "remove", "add", "edit", "p
                "schedule", "invite", "share", "move", "archive", "set", "comment"}
 
 
+SQUAD = re.compile(r"\bfde(\.py)?[\"']?\s+squad\b")
+DECISAO = re.compile(SQUAD.pattern + r"\s+(aprovar|rejeitar)\b")
+SO_LEEM = {"cat", "head", "tail", "less", "ls", "wc", "grep", "diff", "cd", "fde"}
+
+
 def responder(decisao, motivo):
     print(json.dumps({"hookSpecificOutput": {
         "hookEventName": "PreToolUse",
@@ -39,6 +47,37 @@ def responder(decisao, motivo):
         "permissionDecisionReason": motivo,
     }}, ensure_ascii=False))
     sys.exit(0)
+
+
+def _em_execucoes(caminho, cwd):
+    real = os.path.realpath(os.path.join(cwd, os.path.expanduser(caminho)))
+    base = os.path.realpath(EXECUCOES)
+    return real == base or real.startswith(base + os.sep)
+
+
+def _so_le(comando):
+    """Todos os programas do comando são de leitura e nada é redirecionado para arquivo?"""
+    comando = re.sub(r"\d?>&\d|\d?>\s*/dev/null", "", comando)
+    if re.search(r">|\$\(|`|<\(", comando):
+        return False
+    programas = [parte.split()[0] for parte in re.split(r"[|;&\n]+", comando) if parte.split()]
+    return all(os.path.basename(p.strip("'\"")) in SO_LEEM for p in programas)
+
+
+def checar_squads(ferramenta, entrada, cwd):
+    aviso = "As execuções só mudam pelo motor. Para decidir, use .fdetools/fde squad aprovar ou rejeitar, com o ok da pessoa."
+    if ferramenta != "Bash":
+        caminho = entrada.get("file_path") or entrada.get("notebook_path")
+        if ferramenta in ("Write", "Edit", "NotebookEdit") and caminho and _em_execucoes(caminho, cwd):
+            responder("deny", aviso)
+        return
+    comando = entrada.get("command", "")
+    if os.environ.get("FDE_AGENTE") and SQUAD.search(comando):
+        responder("deny", "Agentes do motor não comandam squads.")
+    if (".fdetools/execucoes" in comando or _em_execucoes(".", cwd)) and not _so_le(comando):
+        responder("deny", aviso)
+    if DECISAO.search(comando):
+        responder("ask", "fdetools: esta decisão é sua. Confirme só depois de ler o que o checkpoint pede.")
 
 
 def checar_risco(ferramenta, entrada):
@@ -60,6 +99,7 @@ if __name__ == "__main__":
     try:
         evento = json.load(sys.stdin)
         ferramenta, entrada = evento["tool_name"], evento.get("tool_input") or {}
+        checar_squads(ferramenta, entrada, evento.get("cwd") or os.getcwd())
         checar_risco(ferramenta, entrada)
     except Exception as e:  # trava quebrada bloqueia, em vez de liberar em silêncio
         print(f"Trava do fdetools falhou ({e!r}); ação bloqueada.", file=sys.stderr)
