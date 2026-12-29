@@ -145,6 +145,13 @@ class Execucao:
         p.update(hash=_hash(caminho), editado=False)
         return caminho
 
+    def gravar_dados(self, passo_id, dados):
+        """Os dados estruturados que acompanham a versão atual do documento."""
+        _gravar_json(self.caminho_saida(passo_id).with_suffix(".json"), dados)
+
+    def ler_dados(self, passo_id):
+        return _ler_json(self.caminho_saida(passo_id).with_suffix(".json"))
+
     def mudou_desde_revisao(self, passo_id):
         caminho = self.caminho_saida(passo_id)
         return bool(caminho) and (not caminho.exists() or _hash(caminho) != self.passo(passo_id)["hash"])

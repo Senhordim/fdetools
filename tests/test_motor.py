@@ -122,6 +122,33 @@ class TestMotor(ComWorkspace):
         self.executar()
         self.assertEqual(self.contagem("fim"), 0)
 
+    PLANO = {"tarefas": [{"titulo": "Somar", "descricao": "criar soma", "pronto_quando": "2+3=5", "arquivos": ["src/a.py"]}],
+             "comandos": {"preparar": "npm ci", "testar": "npm test"}, "tem_testes": True}
+
+    def test_plano_mostra_o_que_sera_executado(self):
+        self.preparar([ag("plano", produz="tarefas"), {"id": "ok", "checkpoint": "?", "depende": ["plano"]}],
+                      {"plano": [{"dados": self.PLANO}]})
+        self.executar()
+        self.assertEqual(self.e.ler_dados("plano"), self.PLANO)
+        doc = self.e.caminho_saida("plano").read_text()
+        for trecho in ("doc plano 1", "Somar", "2+3=5", "src/a.py", "npm ci", "npm test"):
+            self.assertIn(trecho, doc)
+        self.assertIn('"tarefas"', self.chamadas("plano")[0]["args"][self.chamadas("plano")[0]["args"].index("--json-schema") + 1])
+
+    def test_plano_incompleto_conta_como_falha(self):
+        for ruim in ({"tarefas": []}, {"comandos": {"preparar": "", "testar": " "}}, {"tarefas": [{"titulo": "x"}]}):
+            with self.subTest(ruim):
+                self.assertNotEqual(self._plano_ruim(ruim), "")
+
+    def _plano_ruim(self, ruim):
+        self.importar_motor()
+        self.assertEqual(self.definicao.plano_invalido(self.PLANO), "")
+        return self.definicao.plano_invalido({**self.PLANO, **ruim})
+
+    def test_veredito_de_quem_nao_revisa_e_ignorado(self):
+        self.preparar([ag("a")], {"a": [{"dados": {"veredito": "reprovado"}}]})
+        self.assertEqual(self.executar()["situacao"], "concluida")
+
     def processo(self):
         return subprocess.Popen([sys.executable, "-c",
             "import signal, sys; sys.path.insert(0, sys.argv[1]); from pathlib import Path\n"

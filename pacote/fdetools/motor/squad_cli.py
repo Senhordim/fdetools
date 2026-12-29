@@ -157,6 +157,9 @@ def cmd_aprovar(a):
         for i in anteriores:
             if not e.caminho_saida(i).is_file():
                 raise Erro(f"O arquivo {e.caminho_saida(i)} sumiu. Recupere-o ou rejeite para refazer.")
+            if passo(e.definicao, i).get("produz") and e.mudou_desde_revisao(i):
+                raise Erro(f"{i} é um plano: o motor segue a lista original, e não o texto editado. "
+                           f"Para mudar: {FDE} rejeitar --motivo \"...\"")
         e.anexar(a.anexo)
         for i in anteriores:
             if e.mudou_desde_revisao(i):

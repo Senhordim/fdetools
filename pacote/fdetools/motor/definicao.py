@@ -5,7 +5,7 @@ import re
 from nucleo import Erro
 
 SQUAD = {"nome", "descricao", "entrada", "limite_usd", "codigo", "passos"}
-AGENTE = {"id", "agente", "depende", "requer_codigo", "revisa"}
+AGENTE = {"id", "agente", "depende", "requer_codigo", "revisa", "produz", "para_cada", "revisor"}
 CHECKPOINT = {"id", "checkpoint", "depende", "aceita_resposta", "publica"}
 
 
@@ -25,6 +25,8 @@ def carregar(pasta_squad, pasta_agentes):
     if not any("passos" in p for p in problemas):
         d["passos"] = [_com_padroes(p) for p in d["passos"]]
         problemas += _problemas_dos_passos(d["passos"], pasta_squad, pasta_agentes)
+        if d.get("codigo") != "obrigatorio" and any(p.get("para_cada") for p in d["passos"]):
+            problemas.append('codigo: use "obrigatorio", porque há um passo com para_cada')
     if problemas:
         raise Erro(f"A squad '{pasta_squad.name}' tem problemas:\n" + "\n".join(f"  - {p}" for p in problemas))
     d.setdefault("codigo", "opcional")
@@ -55,7 +57,8 @@ def dependentes(definicao, passo_id):
 
 def _com_padroes(p):
     padroes = ({"depende": [], "aceita_resposta": False, "publica": {}} if "checkpoint" in p
-               else {"depende": [], "requer_codigo": False, "revisa": None})
+               else {"depende": [], "requer_codigo": False, "revisa": None, "produz": None,
+                     "para_cada": None, "revisor": None})
     return {**padroes, **p}
 
 
@@ -113,10 +116,55 @@ def _problemas_dos_passos(passos, pasta_squad, pasta_agentes):
             elif alvo in revisados:
                 erros.append(f"{p['id']}: '{alvo}' já é revisado por '{revisados[alvo]}'")
             revisados.setdefault(alvo, p["id"])
+        if p.get("para_cada"):
+            erros += _problemas_do_para_cada(definicao, por_id, p)
         for origem in p.get("publica", {}):
             if origem not in ids or origem not in ancestrais(definicao, p["id"]):
                 erros.append(f"{p['id']}: publica '{origem}', que não vem antes dele")
     return erros
+
+
+def _problemas_do_para_cada(definicao, por_id, p):
+    plano, anteriores = p["para_cada"], ancestrais(definicao, p["id"])
+    if plano not in anteriores or por_id[plano].get("produz") != "tarefas":
+        return [f"{p['id']}: para_cada aponta para '{plano}', que precisa vir antes e ter \"produz\": \"tarefas\""]
+    if not any("checkpoint" in por_id[c] and plano in ancestrais(definicao, c) for c in anteriores):
+        return [f"{p['id']}: falta um checkpoint entre '{plano}' e este passo, para a pessoa aprovar os comandos"]
+    return []
+
+
+def plano_invalido(d):
+    """Diz o que falta em uma lista de tarefas vinda de um agente; vazio se está boa."""
+    def texto(v):
+        return isinstance(v, str) and bool(v.strip())
+
+    tarefas, comandos = d.get("tarefas"), d.get("comandos")
+    if not isinstance(tarefas, list) or not tarefas:
+        return "O plano veio sem tarefas."
+    for t in tarefas:
+        if not (isinstance(t, dict) and all(texto(t.get(c)) for c in ("titulo", "descricao", "pronto_quando"))
+                and isinstance(t.get("arquivos"), list)):
+            return "O plano tem uma tarefa incompleta."
+    if not (isinstance(comandos, dict) and texto(comandos.get("testar")) and isinstance(comandos.get("preparar"), str)):
+        return "O plano veio sem o comando de testes."
+    if not isinstance(d.get("tem_testes"), bool):
+        return "O plano não diz se o projeto já tem testes."
+    return ""
+
+
+def plano_em_texto(d):
+    """O que será executado, para a pessoa aprovar exatamente isso."""
+    linhas = ["## Tarefas que serão executadas"]
+    for n, t in enumerate(d["tarefas"], 1):
+        linhas += ["", f"### {n}. {t['titulo']}", "", t["descricao"], "", f"**Pronto quando:** {t['pronto_quando']}"]
+        if t["arquivos"]:
+            linhas += ["", "**Arquivos:** " + ", ".join(f"`{a}`" for a in t["arquivos"])]
+    c = d["comandos"]
+    linhas += ["", "## Comandos que o motor vai rodar", "",
+               f"- Preparar (uma vez, com rede): `{c['preparar']}`" if c["preparar"].strip() else "- Preparar: nada",
+               f"- Testar (a cada tarefa, sem rede): `{c['testar']}`",
+               f"- O projeto já tem testes: {'sim' if d['tem_testes'] else 'não'}"]
+    return "\n".join(linhas)
 
 
 def _problemas_do_formato(p, pasta_squad, pasta_agentes):
@@ -142,6 +190,14 @@ def _problemas_do_formato(p, pasta_squad, pasta_agentes):
         erros.append(f"{i}: requer_codigo precisa ser true ou false")
     if p["revisa"] is not None and not isinstance(p["revisa"], str):
         erros.append(f"{i}: revisa precisa ser o id de um passo")
+    if p["produz"] not in (None, "tarefas"):
+        erros.append(f"{i}: produz só aceita \"tarefas\"")
+    if p["para_cada"] is not None and not isinstance(p["para_cada"], str):
+        erros.append(f"{i}: para_cada precisa ser o id de um passo")
+    if bool(p["para_cada"]) != bool(p["revisor"]):
+        erros.append(f"{i}: para_cada e revisor andam juntos")
+    elif p["revisor"] and not (pasta_agentes / f"{p['revisor']}.md").is_file():
+        erros.append(f"{i}: revisor '{p['revisor']}' não existe em .claude/agents/")
     if not isinstance(p["agente"], str) or not (pasta_agentes / f"{p['agente']}.md").is_file():
         erros.append(f"{i}: agente '{p['agente']}' não existe em .claude/agents/")
     if isinstance(i, str) and not (pasta_squad / "passos" / f"{i}.md").is_file():

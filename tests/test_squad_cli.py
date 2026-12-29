@@ -202,6 +202,15 @@ class TestSquadCli(ComWorkspace):
         self.s("continuar")
         self.assertEqual(self.estado()["situacao"], "concluida")
 
+    def test_plano_editado_a_mao_nao_e_aprovado(self):
+        plano = {"tarefas": [{"titulo": "T", "descricao": "d", "pronto_quando": "p", "arquivos": []}],
+                 "comandos": {"preparar": "", "testar": "true"}, "tem_testes": True}
+        self.squad("u", [{"id": "a", "agente": INV, "produz": "tarefas"}, {"id": "c", "checkpoint": "?", "depende": ["a"]}])
+        self.roteiro({"a": [{"dados": plano}]})
+        self.s("rodar", "u", "p")
+        doc = self.pasta() / "a/v1.md"; doc.write_text(doc.read_text() + "mudei")
+        self.assertIn("rejeitar", self.s("aprovar", ok=False))
+
     def test_texto_pela_entrada_padrao(self):
         texto = "custa $HOME `x` \"y\" 'z'\nlinha 2"
         self.s("rodar", "t", "-", entrada=texto)

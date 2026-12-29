@@ -112,8 +112,10 @@ class _Rodada:
             return
         self.falhas.pop(i, None)
         self.execucao.gravar_saida(i, r.dados["documento"])
+        if self.passos[i]["produz"]:
+            self.execucao.gravar_dados(i, {c: r.dados[c] for c in agente.TAREFAS})
         p.update(resumo=r.dados["resumo"], pendencias=r.dados["pendencias"], critica=None,
-                 veredito=r.dados.get("veredito"))
+                 veredito=r.dados.get("veredito") if self.passos[i]["revisa"] else None)
         if p["veredito"] == "reprovado":
             self._reprovar(i, r.dados)
         else:

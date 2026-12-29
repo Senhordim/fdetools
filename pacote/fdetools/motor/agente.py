@@ -7,7 +7,7 @@ import subprocess
 import threading
 from dataclasses import dataclass, field
 
-from definicao import ancestrais
+from definicao import ancestrais, plano_em_texto, plano_invalido
 from nucleo import BASE, RAIZ, REGISTROS
 
 TEMPO_LIMITE = 600
@@ -31,7 +31,25 @@ class Resultado:
     session_id: str = ""
 
 
-def _esquema(revisor):
+def _texto(descricao):
+    return {"type": "string", "description": descricao}
+
+
+TAREFAS = {
+    "tarefas": {"type": "array", "minItems": 1, "items": {
+        "type": "object", "required": ["titulo", "descricao", "pronto_quando", "arquivos"], "properties": {
+            "titulo": _texto("Curto; vira a mensagem do commit"),
+            "descricao": _texto("O que fazer, com o contexto que o programador precisa: ele só vê esta tarefa e o pedido"),
+            "pronto_quando": _texto("Comportamento que um teste comprova"),
+            "arquivos": {"type": "array", "items": {"type": "string"}, "description": "Caminhos a criar ou alterar"}}}},
+    "comandos": {"type": "object", "required": ["preparar", "testar"], "properties": {
+        "preparar": _texto("Instala dependências em uma cópia limpa do repositório; vazio se não precisar"),
+        "testar": _texto("Roda todos os testes que não dependem de rede e sai com código diferente de zero se falharem")}},
+    "tem_testes": {"type": "boolean", "description": "O comando testar já encontra testes hoje?"},
+}
+
+
+def _esquema(revisor, produz=None):
     campos = {
         "documento": {"type": "string", "description": "O documento completo, em markdown"},
         "resumo": {"type": "string", "description": "Até três frases para quem vai decidir"},
@@ -41,6 +59,8 @@ def _esquema(revisor):
         campos["veredito"] = {"type": "string", "enum": ["aprovado", "reprovado"]}
         campos["motivos"] = {"type": "array", "items": {"type": "string"},
                              "description": "O que precisa mudar, se reprovado"}
+    if produz == "tarefas":
+        campos.update(TAREFAS)
     return {"type": "object", "properties": campos, "required": list(campos)}
 
 
@@ -84,29 +104,42 @@ def chamar(execucao, passo, timeout=TEMPO_LIMITE):
     if not executavel:
         return Resultado(False, erro="Claude Code não encontrado. Instale-o e confira se o comando claude funciona.")
     comando = [executavel, "-p", "--output-format", "json", "--agent", passo["agente"],
-               "--json-schema", json.dumps(_esquema(bool(passo["revisa"]))),
+               "--json-schema", json.dumps(_esquema(bool(passo["revisa"]), passo["produz"])),
                "--setting-sources", "project,local",  # sem "local", as travas não rodam
                "--disallowedTools", *PROIBIDOS]
     ambiente = {**os.environ, "FDE_AGENTE": "1", "FDE_PASSO": passo["id"]}
     try:
-        processo = subprocess.Popen(comando, cwd=RAIZ, env=ambiente, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                    stderr=subprocess.PIPE, text=True, encoding="utf-8", start_new_session=True)
+        codigo, saida, erros = rodar_processo(comando, montar_pedido(execucao, passo), RAIZ, ambiente, timeout)
     except OSError as e:
         return Resultado(False, erro=f"Não consegui abrir o Claude Code: {e}")
+    except subprocess.TimeoutExpired:
+        return Resultado(False, erro=f"O agente passou do tempo limite de {timeout / 60:g} minutos.")
+    return _interpretar(codigo, saida, erros, passo)
+
+
+def rodar_processo(comando, entrada, cwd, ambiente, timeout):
+    """Roda em um grupo próprio, para que o tempo limite e a interrupção alcancem também os filhos."""
+    processo = subprocess.Popen(comando, cwd=cwd, env=ambiente, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace",
+                                start_new_session=True)
     with _trava_ativos:
         _ativos.add(processo)
         if _encerrando.is_set():  # nasceu depois do pedido de encerramento
             _encerrar(processo)
     try:
-        saida, erros = processo.communicate(montar_pedido(execucao, passo), timeout=timeout)
+        saida, erros = processo.communicate(entrada, timeout=timeout)
+        return processo.returncode, saida, erros
     except subprocess.TimeoutExpired:
         _encerrar(processo)
         processo.communicate()
-        return Resultado(False, erro=f"O agente passou do tempo limite de {timeout / 60:g} minutos.")
+        raise
     finally:
         with _trava_ativos:
             _ativos.discard(processo)
-    return _interpretar(processo.returncode, saida, erros, passo)
+
+
+def encerrando():
+    return _encerrando.is_set()
 
 
 def encerrar_todos():
@@ -140,10 +173,15 @@ def _interpretar(codigo, saida, erros, passo):
     if codigo:
         return falha(f"O Claude Code terminou com código {codigo}: {erros.strip()[-500:]}")
     dados = r.get("structured_output")
-    esquema = _esquema(bool(passo["revisa"]))["properties"]
-    tipos = {"string": str, "array": list}
+    esquema = _esquema(bool(passo["revisa"]), passo["produz"])["properties"]
+    tipos = {"string": str, "array": list, "object": dict, "boolean": bool}
     if not isinstance(dados, dict) or any(not isinstance(dados.get(c), tipos[e["type"]]) for c, e in esquema.items()):
         return falha("A resposta do agente veio incompleta.")
     if not dados["documento"].strip():
         return falha("O agente devolveu um documento vazio.")
+    if passo["produz"]:
+        problema = plano_invalido(dados)
+        if problema:
+            return falha(problema)
+        dados["documento"] = f"{dados['documento'].rstrip()}\n\n{plano_em_texto(dados)}"
     return Resultado(True, dados, custo_usd=custo, session_id=sessao)

@@ -55,6 +55,41 @@ class TestDefinicao(unittest.TestCase):
         self.d["limite_usd"] = 0; self.d["passos"][0]["agente"] = "sumido"
         self.recusa("limite_usd", "sumido")
 
+    def construcao(self):
+        for i in ("plano", "fazer"):
+            (self.squad / f"passos/{i}.md").write_text("faça")
+        self.d["codigo"] = "obrigatorio"
+        self.d["passos"] = [
+            {"id": "plano", "agente": "leitor", "produz": "tarefas"},
+            {"id": "ok", "checkpoint": "?", "depende": ["plano"]},
+            {"id": "fazer", "agente": "leitor", "depende": ["ok"], "para_cada": "plano", "revisor": "leitor"},
+        ]
+        return self.d["passos"]
+
+    def test_para_cada_valido(self):
+        self.construcao()
+        d = self.carregar()
+        self.assertEqual((d["passos"][0]["produz"], d["passos"][2]["para_cada"]), ("tarefas", "plano"))
+        self.assertIsNone(d["passos"][0]["para_cada"])
+
+    def test_para_cada_exige_revisor_que_exista(self):
+        self.construcao()[2].pop("revisor"); self.recusa("fazer", "revisor")
+        self.construcao()[2]["revisor"] = "sumido"; self.recusa("fazer", "sumido")
+
+    def test_para_cada_exige_passo_que_produz_tarefas(self):
+        self.construcao()[0].pop("produz"); self.recusa("fazer", "produz")
+        self.construcao()[2]["para_cada"] = "nada"; self.recusa("fazer", "nada")
+
+    def test_para_cada_exige_aprovacao_do_plano(self):
+        p = self.construcao(); p[1]["depende"] = []; p[2]["depende"] = ["ok", "plano"]
+        self.recusa("fazer", "checkpoint")
+
+    def test_para_cada_exige_codigo(self):
+        self.construcao(); self.d["codigo"] = "opcional"; self.recusa("obrigatorio")
+
+    def test_produz_so_aceita_tarefas(self):
+        self.construcao()[0]["produz"] = "bolo"; self.recusa("plano", "produz")
+
     def test_id_repetido(self):
         self.d["passos"][1]["id"] = "a"; self.recusa("a", "repetido")
 
