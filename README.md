@@ -1,59 +1,84 @@
 # fdetools
 
-Uma squad de agentes para o dia a dia de um Forward Deployed Engineer, no Claude Code.
+Squads de agentes para o dia a dia de um Forward Deployed Engineer, dentro do Claude Code.
 
-## Começar
+Uma squad é uma equipe de agentes que trabalha em etapas. O motor decide a ordem, roda em paralelo o que dá, manda refazer o que o revisor reprova e **para nas decisões que são suas**. Você pode fechar o terminal e continuar depois.
 
-Requer Claude Code e Python 3.9+. Não há dependências para instalar.
+## Instalar
+
+Requer Claude Code, Node 20+ e Python 3.9+, em macOS ou Linux. Dentro do projeto, com código ou vazio:
 
 ```bash
-cd fdetools
+npx github:Senhordim/fdetools init
 claude
 ```
 
-Na primeira vez, aceite a confiança na pasta, pois as travas dependem disso. Depois:
+Na primeira vez, aceite a confiança na pasta, pois as travas dependem disso. Depois, comece com `/fde-inicio`.
 
-```
-/cliente novo: Acme, automação do contas a pagar
+A instalação é **invisível para o git do projeto**: nada aparece em `git status`. Para versionar com a equipe, use `init --compartilhar`; nesse modo, os registros também vão para o repositório.
+
+| Comando | O que faz |
+|---|---|
+| `npx github:Senhordim/fdetools update` | Atualiza. O que você alterou é preservado, e a versão nova fica ao lado, com final `.novo` |
+| `npx github:Senhordim/fdetools remover` | Desinstala. Seus registros, execuções e squads próprias ficam |
+
+## Squads
+
+Peça na conversa ("roda a discovery para este pedido") ou use `/fde-squad`.
+
+| Squad | Do que parte | O que entrega | Suas decisões | Limite |
+|---|---|---|---|---|
+| `discovery` | Pedido vago do cliente | Escopo e solução | Responder às lacunas, aprovar o escopo, escolher a alternativa, aprovar a solução | US$ 5 |
+| `incidente` | Sintoma e logs | Causa, relatório e mensagem ao cliente | Verificar a causa, aprovar o relatório | US$ 4 |
+| `entrega` | Projeto pronto | Handoff para quem vai operar | Aprovar o handoff | US$ 4 |
+
+Custo e tempo de agentes em uma execução de teste de cada, em projetos pequenos (dezembro de 2026): `discovery` US$ 2,32 e 6 min, com um escopo refeito; `incidente` US$ 1,52 e 4 min; `entrega` US$ 1,09 e 3 min. Projetos maiores custam mais.
+
+Você também pode usar o motor direto no terminal:
+
+```bash
+.fdetools/fde squad rodar incidente "Pedidos sumiram na sexta à noite" --anexo app.log
+.fdetools/fde squad status
+.fdetools/fde squad aprovar --resposta "Confirmei: a consulta trouxe 140 pedidos"
+.fdetools/fde squad rejeitar --motivo "Faltou o impacto financeiro"
+.fdetools/fde squad continuar
 ```
 
-## Comandos
+### Criar a sua
+
+Peça: "cria uma squad para preparar a reunião semanal". O `/fde-squad` conversa com você, escreve os arquivos em `.fdetools/squads/<nome>/` e valida. Atualizações não mexem nas suas squads.
+
+## Outros comandos
+
+Para tarefas menores, sem squad:
 
 | Quando | Comando |
 |---|---|
-| Entrou um projeto, ou vai trocar de cliente | `/cliente` |
-| Começo e fim do dia | `/dia` |
-| Antes ou depois de uma reunião | `/reuniao` |
-| O cliente pediu algo vago ou novo | `/escopo` |
-| Hora de desenhar como resolver | `/solucao` |
-| Algo quebrou | `/diagnostico` |
-| Precisa dar notícias | `/atualizacao` |
-| Vai entregar ou sair de férias | `/handoff` |
+| Entrou um projeto | `/fde-inicio` |
+| Começo e fim do dia | `/fde-dia` |
+| Antes ou depois de uma reunião | `/fde-reuniao` |
+| O cliente pediu algo vago ou novo | `/fde-escopo` |
+| Hora de desenhar como resolver | `/fde-solucao` |
+| Algo quebrou | `/fde-diagnostico` |
+| Precisa dar notícias | `/fde-atualizacao` |
+| Vai entregar ou sair de férias | `/fde-handoff` |
 
-Também funciona pedir em linguagem natural. Nos bastidores há três agentes: `investigador` (lê código e logs), `cetico` (tenta derrubar a solução) e `revisor` (confere o que vai ao cliente).
+## Dados, segurança e limites
 
-## Trabalhar no código do cliente
-
-```bash
-FDE_CLIENTE=acme claude --add-dir ~/caminho/do/repo-do-cliente
-```
-
-`FDE_CLIENTE` fixa o cliente daquele terminal. Use sempre que tiver dois clientes abertos.
-
-## Dados e segurança
-
-- `clientes/` está no `.gitignore`: os dados ficam só na sua máquina e **não têm backup**. Se quiser versionar, crie um repositório privado separado por cliente dentro de `clientes/<slug>/`, conforme o contrato.
-- O que o Claude lê é enviado ao modelo. Confirme que o contrato do cliente permite.
-- Um hook bloqueia o acesso a outros clientes e pede confirmação antes de push, deploy, escrita em banco e envio por MCP.
-- **O hook evita enganos; não é um sandbox.** Uma busca na raiz do projeto, um script ou um comando incomum podem passar. Se o contrato exigir isolamento, use uma cópia do fdetools por cliente.
+- Registros e execuções ficam em `.fdetools/`, só na sua máquina e **sem backup**. `git clean -fdx` apaga tudo.
+- O que os agentes leem é enviado ao modelo. Confirme que o contrato do cliente permite.
+- Os agentes das squads **só leem arquivos**: não executam comandos, não testam procedimentos e não acessam a internet.
+- Na conversa, um hook pede confirmação antes de push, deploy, escrita em banco e envio por MCP. Ele também pede a sua confirmação para aprovar uma etapa e impede que o Claude altere execuções. **O hook evita enganos; não é um sandbox.**
+- O limite de custo é conferido entre passos, então o último pode ultrapassá-lo um pouco. Se o motor for morto à força, o agente em curso termina sozinho e o gasto dele não entra na conta.
 
 ## Desenvolver
 
 ```bash
-python3 -m unittest discover -s tests
+tests/rodar.sh                         # todas as suítes
+PYTHON=/usr/bin/python3 tests/rodar.sh # com outro Python
 ```
 
-A lógica exata fica em `tools/fde.py`, as travas em `tools/guarda.py` e o comportamento em `.claude/skills/` e `.claude/agents/`.
+`instalador/` é o que o `npx` executa; `pacote/` é o que vai para o projeto. O motor fica em `pacote/fdetools/motor/`, em Python e sem dependências.
 
 Inspirado no [opensquad](https://github.com/renatoasse/opensquad); nenhum código foi copiado.
 

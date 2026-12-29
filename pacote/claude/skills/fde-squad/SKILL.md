@@ -1,0 +1,49 @@
+---
+name: fde-squad
+description: Roda, acompanha e cria squads, que são equipes de agentes que trabalham em etapas e param nas decisões da pessoa. Use quando pedirem para rodar uma squad (discovery, incidente, entrega ou outra), continuar ou aprovar uma execução, saber como ela está, ou criar uma squad nova.
+---
+
+O motor (`.fdetools/fde squad`) decide a ordem, chama os agentes e guarda tudo em `.fdetools/execucoes/`. Você faz a ponte com a pessoa. Não faça o trabalho dos agentes nem edite `.fdetools/execucoes/`.
+
+Comece por `.fdetools/fde squad lista` e `.fdetools/fde squad status`. Se houver execução aberta, diga em que ponto está antes de começar outra.
+
+## Rodar
+
+1. Escolha a squad com a pessoa. Tarefa pequena não precisa de squad: indique a skill (`/fde-escopo`, `/fde-diagnostico`, `/fde-handoff`).
+2. Junte a entrada: o pedido nas palavras da pessoa e o que ela já sabe. Logs e outros arquivos vão com `--anexo`. Não coloque segredos.
+3. Diga o limite de custo da squad e rode com o ok: `.fdetools/fde squad rodar <squad> "entrada" --anexo arquivo`. Leva minutos, então rode em segundo plano e avise quando parar.
+
+## Quando parar para uma decisão
+
+1. Leia os documentos que a saída indica.
+2. Apresente em poucas linhas: a decisão, o que os documentos dizem, os pontos fracos que o revisor achou e o caminho dos arquivos. Se forem perguntas, faça-as na conversa.
+3. **Espere a resposta. Aprovar e rejeitar são decisões da pessoa:** nunca decida por ela, nem quando o resultado parecer óbvio.
+4. Registre com as palavras dela: `aprovar --resposta "..."` ou `rejeitar --motivo "..."`. Depois, `continuar`, também em segundo plano. Os dois primeiros pedem confirmação; é esperado.
+
+Falha ou limite de custo: explique o que houve e pergunte antes de continuar ou de aumentar o limite.
+
+## Depois de uma aprovação
+
+Proponha o que registrar: decisões (`.fdetools/fde decisao`), ações (`.fdetools/fde acao add`) e mudanças em `projeto.md`. Grave com o ok. Os documentos aprovados já estão em `.fdetools/registros/documentos/`.
+
+## Criar uma squad
+
+1. Pergunte o que ainda não souber, uma coisa por vez: qual trabalho se repete, que documento sai no fim, em que pontos a pessoa quer decidir.
+2. Leia `.fdetools/squads/discovery/` como exemplo. Desenhe o menor fluxo que resolve, de três a seis passos, com um revisor antes de cada decisão importante. Mostre os passos e espere o ok.
+3. Escreva `.fdetools/squads/<nome>/squad.json` e um `passos/<id>.md` para cada passo de agente. O nome usa só letras minúsculas, números e hífen.
+4. Termine só quando `.fdetools/fde squad validar <nome>` passar.
+
+Campos da squad: `nome`, `descricao`, `entrada` (pergunta feita a quem roda), `limite_usd`, `passos` e `codigo` (`"obrigatorio"` se não fizer sentido sem código).
+
+| Campo do passo | Uso |
+|---|---|
+| `id` | Nome do passo |
+| `agente` | Quem faz: um arquivo de `.claude/agents/`, sem o `.md` |
+| `checkpoint` | No lugar de `agente`: a pergunta para a pessoa |
+| `depende` | Passos que precisam terminar antes. Sem dependência entre si, rodam em paralelo |
+| `revisa` | O passo que este agente julga. Se reprovar, o motor manda refazer |
+| `requer_codigo` | Pula o passo se o projeto não tiver código |
+| `aceita_resposta` | No checkpoint: a resposta da pessoa segue para os próximos passos |
+| `publica` | No checkpoint: `{"passo": "arquivo.md"}` copia o documento aprovado para os registros |
+
+A instrução de cada passo diz o que entregar, as seções, o tamanho máximo e, no revisor, o que faz reprovar. Os agentes só leem arquivos: não executam comandos, não acessam a internet e não veem a conversa. Reaproveite os agentes `fde-*`; crie outro, com `tools: Read, Grep, Glob` e sem o prefixo `fde-`, só se nenhum servir.

@@ -14,6 +14,8 @@ Os registros internos ficam em `.fdetools/registros/`. Buscas na raiz do projeto
 | `reunioes/` | Uma nota por reunião: `AAAA-MM-DD-assunto.md` |
 | `documentos/` | Escopo, solução, diagnósticos, atualizações, handoff |
 
+As execuções de squads ficam em `.fdetools/execucoes/`. Leia à vontade, mas só o motor escreve ali.
+
 São anotações privadas do FDE. Não as copie nem cite em código, commits, PRs ou documentos versionados sem pedido.
 
 ## Regras
@@ -32,12 +34,18 @@ São anotações privadas do FDE. Não as copie nem cite em código, commits, PR
 .fdetools/fde acao add "texto" --dono Ana --prazo 2026-01-31 --origem reunioes/arquivo.md
 .fdetools/fde acao feita A-001
 .fdetools/fde decisao "texto" --motivo "..." --quem "..." --origem "..."
+.fdetools/fde squad lista|status         squads disponíveis; execução em andamento
 ```
+
+Para rodar ou criar squads, use a skill `/fde-squad`.
 
 ## Agentes
 
 - `fde-investigador`: explora código e logs sem alterar nada. Use quando a resposta exige ler muitos arquivos.
 - `fde-cetico`: tenta derrubar uma solução ou diagnóstico antes que o cliente o faça.
 - `fde-revisor`: confere um documento contra as fontes antes de ir ao cliente.
+- `fde-arquiteto`: compara alternativas e desenha a solução.
+- `fde-redator`: escreve documentos a partir de fontes já levantadas.
+- `fde-diagnosticador`: cruza sintomas, logs e código para achar a causa.
 
 Eles não veem a conversa: passe os caminhos dos arquivos e a pergunta. Não diga qual resposta você espera.
