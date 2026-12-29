@@ -27,6 +27,10 @@ if "esperar_por" in r:
             sys.exit(3)
         time.sleep(0.01)
 time.sleep(r.get("dormir", 0))
+for caminho, texto in r.get("arquivos", {}).items():
+    Path(caminho).parent.mkdir(parents=True, exist_ok=True); Path(caminho).write_text(texto)
+for comando in r.get("comandos", []):
+    os.system(comando)
 (base / f"pico-{passo}-{n}b").write_text(str(len(list(base.glob("rodando-*")))))
 marca.unlink()
 if "bruto" in r:

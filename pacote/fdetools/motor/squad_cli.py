@@ -4,6 +4,7 @@ import re
 import signal
 import sys
 
+import construcao
 from definicao import ancestrais, carregar, passo
 from execucao import TERMINADAS, Execucao
 from motor import executar, reabrir
@@ -178,7 +179,14 @@ def cmd_aprovar(a):
             e.passo(p["id"])["ressalva"] = pausa["mensagem"] + (f"\nDecisão: {a.resposta}" if a.resposta else "")
         e.passo(p["id"])["situacao"] = "concluido"
         e.estado["pausa"] = None
+        acabou = all(s["situacao"] in ("concluido", "pulado") for s in e.estado["passos"].values())
+        if acabou:
+            e.estado["situacao"] = "concluida"
         e.salvar()
+        branch = construcao.desmontar(e) if acabou else None
+    if acabou:
+        print("Aprovado.")
+        return mostrar_situacao(e, branch)
     print(f"Aprovado. Para seguir: {FDE} continuar {e.estado['id']}")
 
 
@@ -224,7 +232,10 @@ def cmd_cancelar(a):
         _exigir_aberta(e)
         e.estado.update(situacao="cancelada", pausa=None)
         e.salvar()
+        branch = construcao.desmontar(e)
     print(f"Execução {e.estado['id']} cancelada. Os arquivos continuam em {e.pasta}")
+    if branch:
+        print(f"As tarefas prontas continuam na branch {branch}.")
 
 
 def cmd_status(a):
@@ -232,18 +243,20 @@ def cmd_status(a):
     print(f"{e.estado['id']}: {e.estado['entrada']}\n")
     marcas = {"concluido": "✓", "rodando": "→", "pulado": "-", "pendente": " "}
     for p in e.definicao["passos"]:
-        s = e.passo(p["id"])
-        custo = f" (US$ {s['custo_usd']:.2f})" if s["custo_usd"] else ""
+        s, gasto = e.passo(p["id"]), e.custo_do_passo(p["id"])
+        custo = f" (US$ {gasto:.2f})" if gasto else ""
         print(f"  {marcas[s['situacao']]} {p['id']}{custo}{': ' + s['resumo'] if s['resumo'] else ''}")
     mostrar_situacao(e)
 
 
-def mostrar_situacao(e):
+def mostrar_situacao(e, branch=None):
     """Diz o que a pessoa precisa decidir e onde ler."""
     id_, pausa = e.estado["id"], e.estado["pausa"]
     linhas = ["", f"Custo até aqui: US$ {e.custo():.2f} de US$ {e.estado['limite_usd']:.2f}"]
     if e.estado["situacao"] == "concluida":
         linhas.append(f"✓ Concluída. Arquivos em {e.pasta}")
+        if branch:
+            linhas.append(f"A branch {branch} está pronta. Nada foi enviado: push e PR dependem de você.")
     elif e.estado["situacao"] == "cancelada":
         linhas.append("Cancelada.")
     elif not pausa:

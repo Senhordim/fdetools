@@ -29,6 +29,7 @@ class Resultado:
     erro: str = ""
     custo_usd: float = 0
     session_id: str = ""
+    pausa: str = ""  # tipo de pausa que pede a pessoa, sem tentar de novo
 
 
 def _texto(descricao):
@@ -49,7 +50,7 @@ TAREFAS = {
 }
 
 
-def _esquema(revisor, produz=None):
+def esquema(revisor, produz=None):
     campos = {
         "documento": {"type": "string", "description": "O documento completo, em markdown"},
         "resumo": {"type": "string", "description": "Até três frases para quem vai decidir"},
@@ -99,22 +100,38 @@ def montar_pedido(execucao, passo):
 
 
 def chamar(execucao, passo, timeout=TEMPO_LIMITE):
-    """Roda o agente até o fim. Falha do agente vira Resultado, nunca exceção."""
+    """Roda o agente de um passo até o fim. Falha do agente vira Resultado, nunca exceção."""
+    r = consultar(passo["agente"], montar_pedido(execucao, passo), esquema(bool(passo["revisa"]), passo["produz"]),
+                  passo["id"], timeout)
+    if not r.ok or not passo["produz"]:
+        return r
+    problema = plano_invalido(r.dados)
+    if problema:
+        return Resultado(False, erro=problema, custo_usd=r.custo_usd, session_id=r.session_id)
+    r.dados["documento"] = f"{r.dados['documento'].rstrip()}\n\n{plano_em_texto(r.dados)}"
+    return r
+
+
+def consultar(agente, pedido, formato, nome, timeout=TEMPO_LIMITE):
+    """Um agente que só lê, com a visão do projeto da pessoa."""
+    # Sem "local", as travas não rodam.
+    return perguntar(["--agent", agente, "--setting-sources", "project,local"], pedido, formato, nome, RAIZ, timeout)
+
+
+def perguntar(opcoes, pedido, formato, nome, cwd, timeout):
     executavel = shutil.which("claude")
     if not executavel:
         return Resultado(False, erro="Claude Code não encontrado. Instale-o e confira se o comando claude funciona.")
-    comando = [executavel, "-p", "--output-format", "json", "--agent", passo["agente"],
-               "--json-schema", json.dumps(_esquema(bool(passo["revisa"]), passo["produz"])),
-               "--setting-sources", "project,local",  # sem "local", as travas não rodam
+    comando = [executavel, "-p", "--output-format", "json", "--json-schema", json.dumps(formato), *opcoes,
                "--disallowedTools", *PROIBIDOS]
-    ambiente = {**os.environ, "FDE_AGENTE": "1", "FDE_PASSO": passo["id"]}
+    ambiente = {**os.environ, "FDE_AGENTE": "1", "FDE_PASSO": nome}
     try:
-        codigo, saida, erros = rodar_processo(comando, montar_pedido(execucao, passo), RAIZ, ambiente, timeout)
+        codigo, saida, erros = rodar_processo(comando, pedido, cwd, ambiente, timeout)
     except OSError as e:
         return Resultado(False, erro=f"Não consegui abrir o Claude Code: {e}")
     except subprocess.TimeoutExpired:
         return Resultado(False, erro=f"O agente passou do tempo limite de {timeout / 60:g} minutos.")
-    return _interpretar(codigo, saida, erros, passo)
+    return _interpretar(codigo, saida, erros, formato["properties"])
 
 
 def rodar_processo(comando, entrada, cwd, ambiente, timeout):
@@ -156,7 +173,7 @@ def _encerrar(processo):
         pass
 
 
-def _interpretar(codigo, saida, erros, passo):
+def _interpretar(codigo, saida, erros, campos):
     try:
         r = json.loads(saida)
         r = r[-1] if isinstance(r, list) else r
@@ -173,15 +190,9 @@ def _interpretar(codigo, saida, erros, passo):
     if codigo:
         return falha(f"O Claude Code terminou com código {codigo}: {erros.strip()[-500:]}")
     dados = r.get("structured_output")
-    esquema = _esquema(bool(passo["revisa"]), passo["produz"])["properties"]
     tipos = {"string": str, "array": list, "object": dict, "boolean": bool}
-    if not isinstance(dados, dict) or any(not isinstance(dados.get(c), tipos[e["type"]]) for c, e in esquema.items()):
+    if not isinstance(dados, dict) or any(not isinstance(dados.get(c), tipos[e["type"]]) for c, e in campos.items()):
         return falha("A resposta do agente veio incompleta.")
-    if not dados["documento"].strip():
+    if not dados.get("documento", "ok").strip():
         return falha("O agente devolveu um documento vazio.")
-    if passo["produz"]:
-        problema = plano_invalido(dados)
-        if problema:
-            return falha(problema)
-        dados["documento"] = f"{dados['documento'].rstrip()}\n\n{plano_em_texto(dados)}"
     return Resultado(True, dados, custo_usd=custo, session_id=sessao)

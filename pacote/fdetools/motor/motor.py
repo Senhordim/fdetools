@@ -2,6 +2,7 @@
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 
 import agente
+import construcao
 from definicao import dependentes
 from execucao import carimbo
 from nucleo import tem_codigo
@@ -77,7 +78,9 @@ class _Rodada:
             e.passo(p["id"]).update(situacao="rodando", inicio=carimbo(), fim=None)
             e.salvar()
             self.avisar(f"→ {p['id']} ({p['agente']})")
-            self.rodando[pool.submit(agente.chamar, e, p)] = p["id"]
+            futuro = (pool.submit(construcao.construir, e, p, self.avisar) if p["para_cada"]
+                      else pool.submit(agente.chamar, e, p))
+            self.rodando[futuro] = p["id"]
 
     def _pular_sem_codigo(self):
         prontos = self._prontos("agente")
@@ -102,6 +105,10 @@ class _Rodada:
             self.avisar(f"- {i}: descartado, partiu de uma versão que foi reprovada")
             return
         p["situacao"] = "pendente"
+        if r.pausa:
+            self.avisar(f"⏸ {i}: {r.erro}")
+            self._pausar(r.pausa, i, r.erro)
+            return
         if not r.ok:
             self.falhas[i] = self.falhas.get(i, 0) + 1
             if self.falhas[i] < TENTATIVAS:
@@ -120,7 +127,7 @@ class _Rodada:
             self._reprovar(i, r.dados)
         else:
             p["situacao"] = "concluido"
-            self.avisar(f"✓ {i} (US$ {r.custo_usd:.2f}): {p['resumo']}")
+            self.avisar(f"✓ {i} (US$ {self.execucao.custo_do_passo(i):.2f}): {p['resumo']}")
 
     def _reprovar(self, revisor, dados):
         alvo = self.passos[revisor]["revisa"]

@@ -50,7 +50,7 @@ def _ler_json(caminho):
 def passo_novo():
     return {"situacao": "pendente", "versao": 0, "voltas": 0, "custo_usd": 0, "inicio": None,
             "fim": None, "session_id": None, "resumo": "", "pendencias": [], "veredito": None,
-            "critica": None, "hash": None, "ressalva": None, "editado": False}
+            "critica": None, "hash": None, "ressalva": None, "editado": False, "orientacao": None}
 
 
 class Execucao:
@@ -130,7 +130,19 @@ class Execucao:
         return self.estado["passos"][passo_id]
 
     def custo(self):
-        return sum(p["custo_usd"] for p in self.estado["passos"].values())
+        return sum(self.custo_do_passo(i) for i in self.estado["passos"])
+
+    def custo_do_passo(self, passo_id):
+        """Um passo para_cada conta o próprio gasto em disco, para não perdê-lo se o motor morrer."""
+        progresso = self.progresso(passo_id)
+        return progresso["custo_usd"] if progresso else self.passo(passo_id)["custo_usd"]
+
+    def progresso(self, passo_id):
+        caminho = self.pasta / passo_id / "progresso.json"
+        return _ler_json(caminho) if caminho.exists() else None
+
+    def gravar_progresso(self, passo_id, dados):
+        _gravar_json(self.pasta / passo_id / "progresso.json", dados)
 
     def caminho_saida(self, passo_id):
         versao = self.passo(passo_id)["versao"]

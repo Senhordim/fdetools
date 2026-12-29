@@ -199,7 +199,6 @@ class TestSquadCli(ComWorkspace):
         self.s("rodar", "u", "p")
         self.assertEqual(self.chamadas("r"), [])
         self.assertIn("foi pulado", self.s("aprovar"))
-        self.s("continuar")
         self.assertEqual(self.estado()["situacao"], "concluida")
 
     def test_plano_editado_a_mao_nao_e_aprovado(self):
