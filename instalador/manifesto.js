@@ -39,7 +39,7 @@ export function gravarArquivo(destino, rel, conteudo) {
 
 export function gravarIgnorados(destino, modo) {
   const texto = modo === 'compartilhado'
-    ? '# Registros e execuções são privados: nunca os versione.\n/registros/\n/execucoes/\n/copia-*\n__pycache__/\n*.novo\n'
+    ? '# Registros e execuções são privados: nunca os versione.\n/registros/\n/execucoes/\n/arvores/\n/copia-*\n__pycache__/\n*.novo\n'
     : '# Tudo aqui é privado e fica fora do git.\n*\n';
   gravarArquivo(destino, '.fdetools/.gitignore', texto);
 }

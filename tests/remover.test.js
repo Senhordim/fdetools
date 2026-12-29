@@ -55,3 +55,12 @@ test('remover sem instalação recusa', (t) => {
   assert.equal(rodar(d, ['remover']).codigo, 1);
   assert.equal(retrato(d), antes);
 });
+
+test('remover recusa com construção em aberto', (t) => {
+  const d = pasta(t); rodar(d, ['init']);
+  escrever(d, '.fdetools/arvores/e1/a.txt', 'x');
+  const r = rodar(d, ['remover']);
+  assert.equal(r.codigo, 1);
+  assert.match(r.texto, /e1/);
+  assert.ok(existe(d, '.fdetools/manifesto.json'));
+});

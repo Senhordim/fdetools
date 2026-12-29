@@ -167,3 +167,9 @@ test('permissões: consultar é livre, decidir pela pessoa pergunta', (t) => {
   for (const c of ['aprovar', 'rejeitar']) assert.ok(p.ask.includes(`Bash(.fdetools/fde squad ${c}:*)`), c);
   assert.ok(![...p.allow, ...p.ask].some((r) => /rodar|continuar/.test(r)));
 });
+
+test('compartilhado não versiona as cópias de trabalho das construções', (t) => {
+  const d = projeto(t); rodar(d, ['init', '--compartilhar']);
+  escrever(d, '.fdetools/arvores/e1/a.txt', 'x');
+  assert.doesNotMatch(git(d, 'status', '--porcelain', '-uall'), /arvores/);
+});

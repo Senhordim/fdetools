@@ -190,6 +190,8 @@ def _problemas_do_formato(p, pasta_squad, pasta_agentes):
         erros.append(f"{i}: requer_codigo precisa ser true ou false")
     if p["revisa"] is not None and not isinstance(p["revisa"], str):
         erros.append(f"{i}: revisa precisa ser o id de um passo")
+    if p["agente"] == "fde-programador" and not p["para_cada"]:
+        erros.append(f"{i}: fde-programador escreve código e só pode ser usado com para_cada")
     if p["produz"] not in (None, "tarefas"):
         erros.append(f"{i}: produz só aceita \"tarefas\"")
     if p["para_cada"] is not None and not isinstance(p["para_cada"], str):

@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { excluirDoGit, recusarSeEmExecucao } from './comum.js';
+import { ErroDeUso, excluirDoGit, recusarSeEmExecucao } from './comum.js';
 import { arquivoDe, desmesclar, gravarConfig, lerConfig } from './configuracao.js';
 import { exigirManifesto, hashDoArquivo } from './manifesto.js';
 
@@ -18,6 +18,11 @@ export async function remover(destino) {
   destino = fs.realpathSync(destino);
   const manifesto = exigirManifesto(destino);
   recusarSeEmExecucao(destino);
+  const arvores = path.join(destino, '.fdetools/arvores');
+  const abertas = fs.existsSync(arvores) ? fs.readdirSync(arvores).filter((n) => !n.endsWith('-tmp')) : [];
+  if (abertas.length) {
+    throw new ErroDeUso(`Há construção em aberto. Conclua ou cancele antes de remover:\n${abertas.map((n) => `  .fdetools/fde squad cancelar ${n}`).join('\n')}`);
+  }
   const rel = arquivoDe(manifesto.modo);
   const config = lerConfig(destino, manifesto.modo);
 

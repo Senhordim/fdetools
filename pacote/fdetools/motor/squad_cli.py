@@ -35,7 +35,9 @@ def registrar(sub):
     c.add_argument("--anexo", action="append", default=[])
     c.add_argument("--limite", help="limite de custo em dólares")
     comando("status", cmd_status, "passos, custo e próxima decisão", True)
-    comando("continuar", cmd_continuar, "segue de onde parou", True).add_argument("--limite")
+    c = comando("continuar", cmd_continuar, "segue de onde parou", True)
+    c.add_argument("--limite")
+    c.add_argument("--orientacao", help="recado para o programador de uma construção")
     c = comando("aprovar", cmd_aprovar, "aprova o que está em espera", True)
     c.add_argument("--resposta")
     c.add_argument("--anexo", action="append", default=[])
@@ -104,13 +106,24 @@ def cmd_rodar(a):
         raise Erro(f"Descreva o pedido. {d['entrada']}")
     if d["codigo"] == "obrigatorio" and not tem_codigo():
         raise Erro(f"A squad '{a.squad}' precisa de um projeto com código.")
+    if _construtores(d):
+        problema = construcao.impedimento()
+        if problema:
+            raise Erro(f"A squad '{a.squad}' não pode rodar aqui. {problema}")
+        if construcao.nao_commitadas():
+            avisar("Atenção: há mudanças não commitadas. A squad parte do último commit e não as verá.")
     limite = _limite(a.limite) if a.limite is not None else d["limite_usd"]
     e = Execucao.criar(a.squad, d, a.entrada, limite, a.anexo)
     avisar(f"Execução {e.estado['id']} (limite US$ {limite:.2f})")
     _seguir(e)
 
 
+def _construtores(definicao):
+    return [p["id"] for p in definicao["passos"] if p.get("para_cada")]
+
+
 def cmd_continuar(a):
+    a.orientacao = _texto(a.orientacao)
     e = _escolher(a.execucao)
     with e.trava():
         _exigir_aberta(e)
@@ -119,6 +132,10 @@ def cmd_continuar(a):
         pausa = e.estado["pausa"]
         if pausa and pausa["tipo"] == "custo" and e.estado["limite_usd"] <= e.custo():
             raise Erro(f"Já foram gastos US$ {e.custo():.2f}. Informe um limite maior: {FDE} continuar --limite VALOR")
+        if a.orientacao and not any(e.progresso(i) for i in _construtores(e.definicao)):
+            raise Erro("A orientação é para o programador, e a construção ainda não começou.")
+        for i in _construtores(e.definicao):
+            e.passo(i)["orientacao"] = a.orientacao  # vale só para esta retomada
         e.salvar()
     _seguir(e)
 
@@ -246,6 +263,8 @@ def cmd_status(a):
         s, gasto = e.passo(p["id"]), e.custo_do_passo(p["id"])
         custo = f" (US$ {gasto:.2f})" if gasto else ""
         print(f"  {marcas[s['situacao']]} {p['id']}{custo}{': ' + s['resumo'] if s['resumo'] else ''}")
+        for n, t in enumerate((e.progresso(p["id"]) or {}).get("tarefas", []), 1):
+            print(f"      {'✓' if t['situacao'] == 'pronta' else ' '} {n}. {t['titulo']}")
     mostrar_situacao(e)
 
 
@@ -263,6 +282,8 @@ def mostrar_situacao(e, branch=None):
         linhas.append(f"Para seguir: {FDE} continuar {id_}")
     elif pausa["tipo"] == "falha":
         linhas += [f"⏸ {pausa['passo']} falhou: {pausa['mensagem']}", f"Para tentar de novo: {FDE} continuar {id_}"]
+        if e.progresso(pausa["passo"]):
+            linhas.append(f"Com um recado ao programador: {FDE} continuar {id_} --orientacao \"...\"")
     elif pausa["tipo"] == "custo":
         linhas += [f"⏸ {pausa['mensagem']}", f"Para seguir: {FDE} continuar {id_} --limite VALOR"]
     else:

@@ -54,8 +54,10 @@ class TestIsolamento(ComWorkspace):
         codigo, _ = self.rodar("sleep 30 & echo $! > filho; wait", timeout=1.5)
         self.assertEqual(codigo, 124); self.assertLess(time.time() - inicio, 10)
         if os.uname().sysname == "Darwin":  # no Linux o número é o de dentro do isolamento
+            filho = int((self.arvore / "filho").read_text())
             with self.assertRaises(ProcessLookupError):
-                os.kill(int((self.arvore / "filho").read_text()), 0)
+                for _ in range(100):  # o sistema leva um instante para recolher o órfão
+                    os.kill(filho, 0); time.sleep(0.05)
 
     def test_saida_longa_fica_com_o_final(self):
         codigo, saida = self.rodar("python3 -c \"print('a'*50000); print('FIM')\"; exit 3")
