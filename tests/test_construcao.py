@@ -1,4 +1,4 @@
-import json, os, signal, subprocess, sys, time, unittest
+import json, os, subprocess, sys, time, unittest
 from apoio_construcao import FALHO, REPROVA, REV, TESTAR, ComConstrucao, faz, teste
 
 
@@ -33,7 +33,8 @@ class TestConstrucao(ComConstrucao):
         self.assertTrue(cfg["enabled"] and cfg["failIfUnavailable"]); self.assertFalse(cfg["allowUnsandboxedCommands"])
         self.assertEqual(cfg["network"]["allowedDomains"], [])
         self.assertIn(os.path.realpath(self.raiz / ".git"), cfg["filesystem"]["denyWrite"])
-        self.assertEqual(valor("--setting-sources"), "local")
+        self.assertEqual(valor("--setting-sources"), "")  # em um worktree, "local" traria os hooks do projeto
+        self.assertIs(json.loads(valor("--settings"))["disableAllHooks"], True)
         self.assertEqual(valor("--plugin-dir"), str(self.casa / "sp"))
         self.assertIn("--strict-mcp-config", a)
         r = self.chamadas("construir-t2-revisao")[0]
@@ -69,11 +70,15 @@ class TestConstrucao(ComConstrucao):
         limite = time.time() + 20
         while not list((self.falso / "chamadas").glob("construir-t2-1.json")):
             self.assertLess(time.time(), limite); time.sleep(0.05)
-        p.kill(); p.wait(); os.killpg(self.chamadas("construir-t2")[0]["pid"], signal.SIGKILL)
+        p.kill(); p.wait()
+        orfao = self.chamadas("construir-t2")[0]["pid"]; os.kill(orfao, 0)
         self.assertIn("0.03", self.s("status"))  # plano, tarefa 1 e a revisão dela
         self.assertIn("Receber?", self.s("continuar"))
         self.assertEqual((self.quantas("construir-t1"), self.quantas("construir-t2")), (1, 2))
         self.assertEqual(self.titulos(), ["Tarefa 1", "Tarefa 2"])
+        with self.assertRaises(ProcessLookupError):  # dois agentes na mesma cópia se atrapalhariam
+            for _ in range(100):
+                os.kill(orfao, 0); time.sleep(0.05)
 
     def test_testes_que_ja_falhavam_pausam_antes(self):
         self.git("stash", "-q"); (self.raiz / "testes/test_m0.py").write_text(FALHO)
@@ -119,6 +124,13 @@ class TestConstrucao(ComConstrucao):
         self.assertIn("Receber?", self.s("continuar"))
         self.assertIn("QUERO-MAIS", self.chamadas("construir-t3")[0]["pedido"])
         self.assertEqual((len(self.titulos()), self.quantas("construir-t1")), (3, 1))
+
+    def test_programador_impedido_pausa_sem_insistir(self):
+        nada = {"dados": {"resumo": "não consegui", "pendencias": ["O Bash foi BLOQUEADO"]}}
+        saida = self.comecar({"construir-t1": [nada, faz(1)]}, tarefas=1)
+        self.assertIn("BLOQUEADO", saida)
+        self.assertEqual((self.quantas("construir-t1"), self.quantas("construir-t1-revisao")), (1, 0))
+        self.assertIn("Receber?", self.s("continuar"))
 
     def test_agente_que_falha_duas_vezes_pausa(self):
         saida = self.comecar({"construir-t1": [{"is_error": True, "result": "Please run /login"}]})

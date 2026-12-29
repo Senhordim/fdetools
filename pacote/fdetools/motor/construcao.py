@@ -7,6 +7,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 from pathlib import Path
 
@@ -106,6 +107,7 @@ def desmontar(execucao):
         if not progresso:
             continue
         arvore = arvore_de(execucao)
+        _encerrar_orfaos(arvore)
         git("worktree", "remove", "--force", "--force", str(arvore), ok=False)
         shutil.rmtree(arvore, ignore_errors=True)
         shutil.rmtree(_temporaria(arvore), ignore_errors=True)
@@ -114,6 +116,31 @@ def desmontar(execucao):
             git("branch", "-D", branch_de(execucao), ok=False)
             return None
         return branch_de(execucao)
+
+
+def _encerrar_orfaos(arvore):
+    """Um motor morto à força deixa o agente escrevendo na cópia. Só alcança quem recebeu esta cópia no comando."""
+    alvo = json.dumps(os.path.realpath(arvore / ".mcp.json"))
+    for pid, comando in _processos():
+        try:
+            if alvo in comando and os.getpgid(pid) == pid:  # todo agente nosso lidera o próprio grupo
+                os.killpg(pid, signal.SIGKILL)
+        except (ProcessLookupError, PermissionError):
+            pass
+
+
+def _processos():
+    if os.path.isdir("/proc/self"):  # Linux: imagens mínimas não têm o ps
+        for p in Path("/proc").glob("[0-9]*/cmdline"):
+            try:
+                yield int(p.parent.name), p.read_bytes().replace(b"\0", b" ").decode("utf-8", "replace")
+            except OSError:
+                pass  # terminou enquanto olhávamos
+        return
+    r = subprocess.run(["ps", "-axww", "-o", "pid=,command="], capture_output=True, text=True, errors="replace")
+    for linha in r.stdout.splitlines():
+        pid, _, comando = linha.strip().partition(" ")
+        yield int(pid), comando
 
 
 def _temporaria(arvore):
@@ -163,6 +190,7 @@ class _Construcao:
 
     def _montar(self):
         self.pasta.mkdir(exist_ok=True)
+        _encerrar_orfaos(self.arvore)
         if self.p and self.arvore.is_dir():
             self.tmp.mkdir(exist_ok=True)
             return
@@ -238,6 +266,9 @@ class _Construcao:
             tarefa["resumo"], tarefa["pendencias"] = r.dados["resumo"], r.dados["pendencias"]
             self._separar_mudancas()
             alterados = [a for a in self.git("diff", "--cached", "--name-only", "-z", self.p["topo"]).split("\0") if a]
+            if not alterados and tarefa["pendencias"]:  # insistir só gastaria mais
+                avisos = "\n".join(f"- {p}" for p in tarefa["pendencias"])
+                raise _Pausa("falha", f"O programador não mudou nada na tarefa {n} ({tarefa['titulo']}) e avisou:\n{avisos}")
             codigo, saida = self._testar()
             if codigo:
                 self._devolver(n, tarefa, "os testes falharam", f"O motor rodou os testes, e eles falharam (código {codigo}):\n{_fim(saida)}")
@@ -280,7 +311,7 @@ class _Construcao:
         elif tarefa["rodada"] > 1:
             partes.append("# Trabalho interrompido\n\nPode haver trabalho pela metade nesta pasta. Confira antes de continuar.")
         partes.append(REGRAS)
-        comando = ["--append-system-prompt", _papel(self.passo["agente"]), "--setting-sources", "local",
+        comando = ["--append-system-prompt", _papel(self.passo["agente"]), "--setting-sources", "",
                    "--settings", json.dumps(self._isolamento_do_agente()), "--permission-mode", "acceptEdits",
                    "--plugin-dir", superpowers() or "", "--strict-mcp-config",
                    "--tools", "Read,Grep,Glob,Edit,Write,Bash,Skill", "--allowedTools", "Bash,Skill"]
@@ -289,7 +320,9 @@ class _Construcao:
 
     def _isolamento_do_agente(self):
         protegidos = [RAIZ / ".git", self.arvore / ".git", self.arvore / ".claude", self.arvore / ".mcp.json"]
-        return {"sandbox": {
+        # Dentro de um worktree, o Claude Code ainda acharia a configuração local do projeto principal:
+        # hooks que não existem na cópia e exceções ao sandbox. Aqui vale só o que está abaixo.
+        return {"disableAllHooks": True, "sandbox": {
             "enabled": True, "failIfUnavailable": True, "autoAllowBashIfSandboxed": True,
             "allowUnsandboxedCommands": False, "network": {"allowedDomains": [], "allowLocalBinding": True},
             "filesystem": {"allowWrite": [os.path.realpath(self.tmp)],
