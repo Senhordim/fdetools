@@ -76,6 +76,8 @@ class TestConstrucao(ComConstrucao):
         self.assertIn("Receber?", self.s("continuar"))
         self.assertEqual((self.quantas("construir-t1"), self.quantas("construir-t2")), (1, 2))
         self.assertEqual(self.titulos(), ["Tarefa 1", "Tarefa 2"])
+        relatorio = next((self.base / "execucoes").glob("*/construir/v1.md")).read_text()
+        self.assertIn("Rodadas do programador: 2", relatorio)  # a interrompida não é uma correção
         with self.assertRaises(ProcessLookupError):  # dois agentes na mesma cópia se atrapalhariam
             for _ in range(100):
                 os.kill(orfao, 0); time.sleep(0.05)

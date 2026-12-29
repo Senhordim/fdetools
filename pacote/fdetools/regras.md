@@ -14,7 +14,7 @@ Os registros internos ficam em `.fdetools/registros/`. Buscas na raiz do projeto
 | `reunioes/` | Uma nota por reunião: `AAAA-MM-DD-assunto.md` |
 | `documentos/` | Escopo, solução, diagnósticos, atualizações, handoff |
 
-As execuções de squads ficam em `.fdetools/execucoes/`. Leia à vontade, mas só o motor escreve ali.
+As execuções de squads ficam em `.fdetools/execucoes/`. Leia à vontade, mas só o motor escreve ali. As cópias de trabalho da squad `construcao` ficam em `.fdetools/arvores/`; não mexa nelas nem nas branches `fde/` em construção.
 
 São anotações privadas do FDE. Não as copie nem cite em código, commits, PRs ou documentos versionados sem pedido.
 
@@ -47,5 +47,7 @@ Para rodar ou criar squads, use a skill `/fde-squad`.
 - `fde-arquiteto`: compara alternativas e desenha a solução.
 - `fde-redator`: escreve documentos a partir de fontes já levantadas.
 - `fde-diagnosticador`: cruza sintomas, logs e código para achar a causa.
+
+O `fde-programador` é do motor: só trabalha na cópia isolada. Não o chame na conversa.
 
 Eles não veem a conversa: passe os caminhos dos arquivos e a pergunta. Não diga qual resposta você espera.

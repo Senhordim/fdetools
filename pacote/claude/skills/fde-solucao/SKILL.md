@@ -18,4 +18,4 @@ description: Desenha a solução técnica para o ambiente do cliente, com altern
 5. Passe o `fde-cetico`. Corrija o que proceder e mostre à pessoa o que ficou em aberto.
 6. Registre a decisão e as ações.
 
-Para implementar, use branch própria e siga as convenções do repositório, com testes.
+Para implementar, ofereça delegar à squad `construcao` (`/fde-squad`): ela programa, testa e revisa em uma cópia isolada e entrega uma branch. Se a pessoa preferir fazer na conversa, use branch própria e siga as convenções do repositório, com testes.

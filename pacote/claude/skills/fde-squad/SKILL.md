@@ -1,6 +1,6 @@
 ---
 name: fde-squad
-description: Roda, acompanha e cria squads, que são equipes de agentes que trabalham em etapas e param nas decisões da pessoa. Use quando pedirem para rodar uma squad (discovery, incidente, entrega ou outra), continuar ou aprovar uma execução, saber como ela está, ou criar uma squad nova.
+description: Roda, acompanha e cria squads, que são equipes de agentes que trabalham em etapas e param nas decisões da pessoa. Use quando pedirem para rodar uma squad (discovery, incidente, construcao, entrega ou outra), delegar uma tarefa de código de ponta a ponta, continuar ou aprovar uma execução, saber como ela está, ou criar uma squad nova.
 ---
 
 O motor (`.fdetools/fde squad`) decide a ordem, chama os agentes e guarda tudo em `.fdetools/execucoes/`. Você faz a ponte com a pessoa. Não faça o trabalho dos agentes nem edite `.fdetools/execucoes/`.
@@ -30,6 +30,15 @@ Comece por `.fdetools/fde squad lista` e `.fdetools/fde squad status`. Se houver
 
 Falha ou limite de custo: explique o que houve e pergunte antes de continuar ou de aumentar o limite.
 
+## Delegar código: `construcao`
+
+Junte o pedido e como a pessoa saberá que ficou pronto. Se houver escopo ou solução aprovados, diga na entrada. A squad parte do último commit: avise se houver mudanças não commitadas que importam.
+
+- **Aprovar o plano:** mostre as tarefas e os comandos exatos que o motor vai rodar. É a única parada antes de o código ficar pronto.
+- **Parou por falha:** explique a causa e proponha um recado. Com o ok, use `continuar --orientacao -`, com `<<'FIM'`.
+- **Receber:** resuma o que mudou, o que o revisor apontou e o que testar à mão. Se faltar algo, `rejeitar --motivo -` cria uma tarefa de correção.
+- **Depois de receber:** a branch `fde/...` fica no repositório. Ofereça push e PR. Só faça com o ok, e escreva o PR sem citar o fdetools nem os registros.
+
 ## Depois de uma aprovação
 
 Proponha o que registrar: decisões (`.fdetools/fde decisao`), ações (`.fdetools/fde acao add`) e mudanças em `projeto.md`. Grave com o ok. Os documentos aprovados já estão em `.fdetools/registros/documentos/`.
@@ -37,7 +46,7 @@ Proponha o que registrar: decisões (`.fdetools/fde decisao`), ações (`.fdetoo
 ## Criar uma squad
 
 1. Pergunte o que ainda não souber, uma coisa por vez: qual trabalho se repete, que documento sai no fim, em que pontos a pessoa quer decidir.
-2. Leia `.fdetools/squads/discovery/` como exemplo. Desenhe o menor fluxo que resolve, de três a seis passos, com um revisor antes de cada decisão importante. Mostre os passos e espere o ok.
+2. Leia `.fdetools/squads/discovery/` como exemplo, ou `construcao/` se ela for escrever código. Desenhe o menor fluxo que resolve, de três a seis passos, com um revisor antes de cada decisão importante. Mostre os passos e espere o ok.
 3. Escreva `.fdetools/squads/<nome>/squad.json` e um `passos/<id>.md` para cada passo de agente. O nome usa só letras minúsculas, números e hífen.
 4. Termine só quando `.fdetools/fde squad validar <nome>` passar.
 
@@ -52,6 +61,9 @@ Campos da squad: `nome`, `descricao`, `entrada` (pergunta feita a quem roda), `l
 | `revisa` | O passo que este agente julga. Se reprovar, o motor manda refazer |
 | `requer_codigo` | Pula o passo se o projeto não tiver código |
 | `aceita_resposta` | No checkpoint: a resposta da pessoa segue para os próximos passos |
+| `produz` | `"tarefas"`: o agente entrega uma lista de tarefas e os comandos de preparar e testar |
+| `para_cada` | O passo que produziu as tarefas. O agente, `fde-programador`, faz uma por vez em cópia isolada, e o motor testa e grava. Exige `revisor`, um checkpoint depois do plano e `codigo: "obrigatorio"` |
+| `revisor` | Junto de `para_cada`: o agente que revisa cada tarefa |
 | `publica` | No checkpoint: `{"passo": "arquivo.md"}` copia o documento aprovado para os registros |
 
-A instrução de cada passo diz o que entregar, as seções, o tamanho máximo e, no revisor, o que faz reprovar. Os agentes só leem arquivos: não executam comandos, não acessam a internet e não veem a conversa. Reaproveite os agentes `fde-*`; crie outro, com `tools: Read, Grep, Glob` e sem o prefixo `fde-`, só se nenhum servir.
+A instrução de cada passo diz o que entregar, as seções, o tamanho máximo e, no revisor, o que faz reprovar. Fora o `fde-programador`, os agentes só leem arquivos: não executam comandos, não acessam a internet e não veem a conversa. Reaproveite os agentes `fde-*`; crie outro, com `tools: Read, Grep, Glob` e sem o prefixo `fde-`, só se nenhum servir.

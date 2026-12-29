@@ -10,7 +10,7 @@ description: Conduz a investigação de um problema no ambiente do cliente, do s
 3. **Liste hipóteses** e o que cada uma prevê. Teste primeiro a que for barata e eliminar mais possibilidades. Uma mudança por vez.
 4. **Causa comprovada** é a que explica todos os sintomas e permite reproduzir ou fazer sumir o problema. Antes disso, chame de hipótese.
 5. Se o caso for relevante, passe o `fde-cetico`.
-6. **Corrija** com um teste que falhava antes. Aplicar em produção depende de aprovação e de um plano de volta.
+6. **Corrija** com um teste que falhava antes, na conversa ou delegando à squad `construcao` (`/fde-squad`). Aplicar em produção depende de aprovação e de um plano de volta.
 7. Grave `.fdetools/registros/documentos/AAAA-MM-DD-incidente-<assunto>.md`: impacto, linha do tempo, causa, evidência, correção e prevenção. Registre as ações.
 
 Se travar, prepare o escalonamento: impacto, passos para reproduzir, o que já foi descartado e a pergunta exata.

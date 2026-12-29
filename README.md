@@ -30,9 +30,10 @@ Peça na conversa ("roda a discovery para este pedido") ou use `/fde-squad`.
 |---|---|---|---|---|
 | `discovery` | Pedido vago do cliente | Escopo e solução | Responder às lacunas, aprovar o escopo, escolher a alternativa, aprovar a solução | US$ 5 |
 | `incidente` | Sintoma e logs | Causa, relatório e mensagem ao cliente | Verificar a causa, aprovar o relatório | US$ 4 |
+| `construcao` | Tarefa delegada | Branch testada e revisada | Aprovar o plano, receber a branch | US$ 10 |
 | `entrega` | Projeto pronto | Handoff para quem vai operar | Aprovar o handoff | US$ 4 |
 
-Custo e tempo de agentes em uma execução de teste de cada, em projetos pequenos (dezembro de 2026): `discovery` US$ 2,32 e 6 min, com um escopo refeito; `incidente` US$ 1,52 e 4 min; `entrega` US$ 1,09 e 3 min. Projetos maiores custam mais.
+Custo e tempo de agentes em uma execução de teste de cada, em projetos pequenos (dezembro de 2026): `discovery` US$ 2,32 e 6 min, com um escopo refeito; `incidente` US$ 1,52 e 4 min; `construcao` cerca de US$ 2,75 e 8 min, com três tarefas pequenas; `entrega` US$ 1,09 e 3 min. Projetos maiores custam mais.
 
 Você também pode usar o motor direto no terminal:
 
@@ -43,6 +44,19 @@ Você também pode usar o motor direto no terminal:
 .fdetools/fde squad rejeitar --motivo "Faltou o impacto financeiro"
 .fdetools/fde squad continuar
 ```
+
+### Delegar código
+
+```bash
+.fdetools/fde squad rodar construcao "Exportar o relatório em CSV. Pronto quando abrir no Excel com acentos"
+```
+
+Você aprova o plano e recebe uma branch `fde/...`. No meio, para cada tarefa, um agente programa com testes, o motor roda os testes, outro agente revisa e o motor faz o commit. Seus arquivos e a sua branch não são tocados, e **nada é enviado**: push e PR dependem de você.
+
+- Requer git com ao menos um commit e o plugin [superpowers](https://github.com/obra/superpowers), cujo método os agentes seguem: `claude plugin install superpowers@claude-plugins-official`. No Linux, também `bubblewrap` e `socat`.
+- O programador e os testes rodam isolados: sem rede, sem acesso a credenciais e `.env`, e com escrita só na cópia de trabalho e em pastas temporárias. A exceção é o comando de preparar, que você aprova e que usa a rede.
+- Testes que dependem de rede, Docker ou banco externo não funcionam ali.
+- Travou? `continuar --orientacao "use a função x"` manda um recado ao programador.
 
 ### Criar a sua
 
@@ -67,9 +81,9 @@ Para tarefas menores, sem squad:
 
 - Registros e execuções ficam em `.fdetools/`, só na sua máquina e **sem backup**. `git clean -fdx` apaga tudo.
 - O que os agentes leem é enviado ao modelo. Confirme que o contrato do cliente permite.
-- Os agentes das squads **só leem arquivos**: não executam comandos, não testam procedimentos e não acessam a internet.
+- Os agentes das squads **só leem arquivos**: não executam comandos, não testam procedimentos e não acessam a internet. A exceção é o programador da `construcao`, que trabalha isolado.
 - Na conversa, um hook pede confirmação antes de push, deploy, escrita em banco e envio por MCP. Ele também pede a sua confirmação para aprovar uma etapa e impede que o Claude altere execuções. **O hook evita enganos; não é um sandbox.**
-- O limite de custo é conferido entre passos, então o último pode ultrapassá-lo um pouco. Se você interromper (Ctrl+C, terminal fechado) ou um agente passar de 10 minutos, o gasto do agente em curso não entra na conta.
+- O limite de custo é conferido entre passos, então o último pode ultrapassá-lo um pouco. Se você interromper (Ctrl+C, terminal fechado) ou um agente passar do tempo limite (10 minutos; 30 para o programador), o gasto do agente em curso não entra na conta.
 
 ## Desenvolver
 
