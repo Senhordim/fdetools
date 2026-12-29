@@ -36,7 +36,7 @@ class TestAgente(ComWorkspace):
         saida = e.gravar_saida("antes", "TEXTO-DA-SAIDA"); e.passo("antes")["situacao"] = "concluido"
         self.chamar(e=e)
         pedido = self.chamadas("escopo")[0]["pedido"]
-        for trecho in ("INSTRUCAO escopo", "Nada sai sem aprovação", str(saida), str(e.pasta / "anexos/app.log"),
+        for trecho in ("INSTRUCAO escopo", "Nada sai sem aprovação", "no máximo cinco", str(saida), str(e.pasta / "anexos/app.log"),
                        str(self.raiz), str(self.registros / "projeto.md"), str(self.registros / "decisoes.md"),
                        str(self.registros / "acoes.md"), str(self.registros / "reunioes")):
             self.assertIn(trecho, pedido)
