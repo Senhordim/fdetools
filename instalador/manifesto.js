@@ -3,7 +3,7 @@
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { ORIGEM } from './comum.js';
+import { ErroDeUso, ORIGEM } from './comum.js';
 
 const REL = '.fdetools/manifesto.json';
 const ORIGENS = [['pacote/fdetools', '.fdetools'], ['pacote/claude', '.claude']];
@@ -46,7 +46,18 @@ export function gravarIgnorados(destino, modo) {
 
 export function lerManifesto(destino) {
   const p = path.join(destino, REL);
-  return fs.existsSync(p) ? JSON.parse(fs.readFileSync(p, 'utf8')) : null;
+  if (!fs.existsSync(p)) return null;
+  const m = JSON.parse(fs.readFileSync(p, 'utf8'));
+  // Num projeto compartilhado o manifesto vem do repositório: nunca saia das nossas pastas.
+  const nosso = (rel) => /^\.(fdetools|claude)\//.test(rel) && !rel.split('/').includes('..');
+  m.arquivos = Object.fromEntries(Object.entries(m.arquivos ?? {}).filter(([rel]) => nosso(rel)));
+  return m;
+}
+
+export function exigirManifesto(destino) {
+  const m = lerManifesto(destino);
+  if (!m) throw new ErroDeUso('O fdetools não está instalado aqui. Para instalar: npx fdetools init');
+  return m;
 }
 
 export function gravarManifesto(destino, dados) {

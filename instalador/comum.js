@@ -14,9 +14,30 @@ export function saida(cmd, args, cwd) {
   return r.status === 0 ? r.stdout.trim() : null;
 }
 
+// O motor segura a trava com flock enquanto roda; o Node não tem flock.
+const TESTA_TRAVA = `
+import fcntl, sys
+for p in sys.argv[1:]:
+    with open(p) as f:
+        try: fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError: print(p)
+`;
+
+/** Trocar o motor no meio de uma execução misturaria versões. */
+export function recusarSeEmExecucao(destino) {
+  const base = path.join(destino, '.fdetools/execucoes');
+  if (!fs.existsSync(base)) return;
+  const travas = fs.readdirSync(base).map((e) => path.join(base, e, 'trava.pid')).filter((p) => fs.existsSync(p));
+  const ocupada = travas.length && saida('python3', ['-c', TESTA_TRAVA, ...travas]);
+  if (ocupada) {
+    const nome = path.basename(path.dirname(ocupada.split('\n')[0]));
+    throw new ErroDeUso(`A execução ${nome} está em andamento. Espere terminar ou interrompa com Ctrl+C.`);
+  }
+}
+
 const INICIO = '# >>> fdetools';
 const FIM = '# <<< fdetools';
-const BLOCO = [INICIO, '/.fdetools/', '/.claude/skills/fde-*/', '/.claude/agents/fde-*.md',
+const BLOCO = [INICIO, '/.fdetools/', '/.claude/skills/fde-*/', '/.claude/agents/fde-*',
   '/.claude/settings.local.json', FIM, ''].join('\n');
 
 function arquivoDeExclusao(destino) {
