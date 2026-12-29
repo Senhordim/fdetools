@@ -1,0 +1,255 @@
+"""Comandos .fdetools/fde squad ..."""
+import math
+import re
+import signal
+
+from definicao import ancestrais, carregar, passo
+from execucao import TERMINADAS, Execucao
+from motor import executar, reabrir
+from nucleo import AGENTES, EXECUCOES, SQUADS, Erro, tem_codigo
+
+FDE = ".fdetools/fde squad"
+
+
+def avisar(texto):
+    print(texto, flush=True)  # em segundo plano, a saída precisa aparecer na hora
+
+
+def registrar(sub):
+    grupo = sub.add_parser("squad", help="roda squads de agentes").add_subparsers(dest="sub", required=True)
+
+    def comando(nome, func, ajuda, execucao=False):
+        c = grupo.add_parser(nome, help=ajuda)
+        if execucao:
+            c.add_argument("execucao", nargs="?", help="id da execução; dispensável se só houver uma aberta")
+        c.set_defaults(func=func)
+        return c
+
+    comando("lista", cmd_lista, "squads disponíveis")
+    comando("validar", cmd_validar, "confere a definição de uma squad").add_argument("squad")
+    c = comando("rodar", cmd_rodar, "começa uma execução")
+    c.add_argument("squad")
+    c.add_argument("entrada")
+    c.add_argument("--anexo", action="append", default=[])
+    c.add_argument("--limite", help="limite de custo em dólares")
+    comando("status", cmd_status, "passos, custo e próxima decisão", True)
+    comando("continuar", cmd_continuar, "segue de onde parou", True).add_argument("--limite")
+    c = comando("aprovar", cmd_aprovar, "aprova o que está em espera", True)
+    c.add_argument("--resposta")
+    c.add_argument("--anexo", action="append", default=[])
+    c = comando("rejeitar", cmd_rejeitar, "devolve o trabalho com um motivo", True)
+    c.add_argument("--motivo", required=True)
+    c.add_argument("--passo")
+    comando("cancelar", cmd_cancelar, "encerra uma execução", True)
+
+
+def _carregar(slug):
+    if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", slug):
+        raise Erro(f"Squad '{slug}' não existe. Veja as disponíveis: {FDE} lista")
+    return carregar(SQUADS / slug, AGENTES)
+
+
+def _limite(texto):
+    try:
+        valor = float(texto)
+    except ValueError:
+        valor = math.nan
+    if not (math.isfinite(valor) and valor > 0):
+        raise Erro(f"O limite precisa ser um número maior que zero, e não '{texto}'.")
+    return valor
+
+
+def _escolher(id_):
+    if id_:
+        if not re.fullmatch(r"[\w-]+", id_) or not (EXECUCOES / id_).is_dir():
+            raise Erro(f"Execução '{id_}' não encontrada.")
+        return Execucao.abrir(EXECUCOES / id_)
+    abertas = Execucao.pendentes()
+    if not abertas:
+        raise Erro(f"Nenhuma execução aberta. Para começar: {FDE} rodar <squad> \"pedido\"")
+    if len(abertas) > 1:
+        raise Erro("Há mais de uma execução aberta. Informe qual:\n" + "\n".join(
+            f"  {e.estado['id']}  {' '.join(e.estado['entrada'].split())[:60]}" for e in abertas))
+    return abertas[0]
+
+
+def cmd_lista(a):
+    pastas = sorted(p for p in SQUADS.glob("*") if p.is_dir()) if SQUADS.is_dir() else []
+    if not pastas:
+        print("Nenhuma squad instalada.")
+    for p in pastas:
+        try:
+            d = _carregar(p.name)
+            print(f"{p.name}: {d['descricao']} (até US$ {d['limite_usd']:g})")
+        except Erro:
+            print(f"{p.name}: com problemas. Veja: {FDE} validar {p.name}")
+
+
+def cmd_validar(a):
+    d = _carregar(a.squad)
+    print(f"A squad '{a.squad}' é válida: {len(d['passos'])} passos.")
+
+
+def cmd_rodar(a):
+    d = _carregar(a.squad)
+    if not a.entrada.strip():
+        raise Erro(f"Descreva o pedido. {d['entrada']}")
+    if d["codigo"] == "obrigatorio" and not tem_codigo():
+        raise Erro(f"A squad '{a.squad}' precisa de um projeto com código.")
+    limite = _limite(a.limite) if a.limite is not None else d["limite_usd"]
+    e = Execucao.criar(a.squad, d, a.entrada, limite, a.anexo)
+    avisar(f"Execução {e.estado['id']} (limite US$ {limite:.2f})")
+    _seguir(e)
+
+
+def cmd_continuar(a):
+    e = _escolher(a.execucao)
+    with e.trava():
+        _exigir_aberta(e)
+        if a.limite is not None:
+            e.estado["limite_usd"] = _limite(a.limite)
+        pausa = e.estado["pausa"]
+        if pausa and pausa["tipo"] == "custo" and e.estado["limite_usd"] <= e.custo():
+            raise Erro(f"Já foram gastos US$ {e.custo():.2f}. Informe um limite maior: {FDE} continuar --limite VALOR")
+        e.salvar()
+    _seguir(e)
+
+
+def _seguir(e):
+    def interromper(*_):
+        raise KeyboardInterrupt
+    signal.signal(signal.SIGTERM, interromper)
+    executar(e, avisar)
+    mostrar_situacao(e)
+
+
+def _exigir_aberta(e):
+    if e.estado["situacao"] in TERMINADAS:
+        raise Erro(f"A execução {e.estado['id']} já está {e.estado['situacao']}.")
+
+
+def _exigir_decisao(e):
+    _exigir_aberta(e)
+    pausa = e.estado["pausa"]
+    if not pausa or pausa["tipo"] not in ("checkpoint", "revisao"):
+        raise Erro(f"Não há nada esperando decisão. Para seguir: {FDE} continuar {e.estado['id']}")
+    return pausa, passo(e.definicao, pausa["passo"])
+
+
+def cmd_aprovar(a):
+    e = _escolher(a.execucao)
+    with e.trava():
+        pausa, p = _exigir_decisao(e)
+        checkpoint = pausa["tipo"] == "checkpoint"
+        if a.resposta and checkpoint and not p["aceita_resposta"]:
+            raise Erro("Este checkpoint é só sim ou não. Para pedir mudanças: "
+                       f"{FDE} rejeitar --motivo \"...\"")
+        anteriores = [i for i in ancestrais(e.definicao, p["id"]) if e.caminho_saida(i)]
+        for i in anteriores:
+            if not e.caminho_saida(i).is_file():
+                raise Erro(f"O arquivo {e.caminho_saida(i)} sumiu. Recupere-o ou rejeite para refazer.")
+        e.anexar(a.anexo)
+        for i in anteriores:
+            if e.mudou_desde_revisao(i):
+                e.aceitar_edicao(i)
+                e.passo(i)["editado"] = True
+                print(f"Atenção: {i} mudou depois da revisão. Vale a versão editada.")
+        if checkpoint:
+            if p["aceita_resposta"]:
+                e.gravar_saida(p["id"], a.resposta or "Aprovado sem comentários.")
+            for origem, nome in p["publica"].items():
+                print(f"Publicado: {e.publicar(origem, nome)}")
+        else:
+            e.passo(p["id"])["ressalva"] = pausa["mensagem"] + (f"\nDecisão: {a.resposta}" if a.resposta else "")
+        e.passo(p["id"])["situacao"] = "concluido"
+        e.estado["pausa"] = None
+        e.salvar()
+    print(f"Aprovado. Para seguir: {FDE} continuar {e.estado['id']}")
+
+
+def _candidatos(e, p):
+    """Passos que uma rejeição pode refazer: um revisor dá lugar ao que ele revisou."""
+    achados = []
+    for i in p["depende"]:
+        d = passo(e.definicao, i)
+        alvo = d.get("revisa") or i
+        if "agente" in d and e.passo(alvo)["situacao"] != "pulado" and alvo not in achados:
+            achados.append(alvo)
+    return achados
+
+
+def cmd_rejeitar(a):
+    if not a.motivo.strip():
+        raise Erro("Diga o motivo: é o que o agente vai usar para corrigir.")
+    e = _escolher(a.execucao)
+    with e.trava():
+        pausa, p = _exigir_decisao(e)
+        critica = a.motivo
+        if pausa["tipo"] == "revisao":
+            candidatos = [p["revisa"]]
+            critica += f"\n\n{pausa['mensagem']}"
+        else:
+            candidatos = _candidatos(e, p)
+        if not candidatos:
+            raise Erro("Não há nenhum passo de agente logo antes deste checkpoint para refazer.")
+        alvo = a.passo or (candidatos[0] if len(candidatos) == 1 else None)
+        if alvo not in candidatos:
+            raise Erro(f"Informe o que refazer com --passo: {', '.join(candidatos)}")
+        reabrir(e, alvo, critica)
+        e.passo(alvo)["voltas"] = 0
+        e.estado["pausa"] = None
+        e.salvar()
+    print(f"{alvo} será refeito com o seu motivo. Para seguir: {FDE} continuar {e.estado['id']}")
+
+
+def cmd_cancelar(a):
+    e = _escolher(a.execucao)
+    with e.trava():
+        _exigir_aberta(e)
+        e.estado.update(situacao="cancelada", pausa=None)
+        e.salvar()
+    print(f"Execução {e.estado['id']} cancelada. Os arquivos continuam em {e.pasta}")
+
+
+def cmd_status(a):
+    e = _escolher(a.execucao)
+    print(f"{e.estado['id']}: {e.estado['entrada']}\n")
+    marcas = {"concluido": "✓", "rodando": "→", "pulado": "-", "pendente": " "}
+    for p in e.definicao["passos"]:
+        s = e.passo(p["id"])
+        custo = f" (US$ {s['custo_usd']:.2f})" if s["custo_usd"] else ""
+        print(f"  {marcas[s['situacao']]} {p['id']}{custo}{': ' + s['resumo'] if s['resumo'] else ''}")
+    mostrar_situacao(e)
+
+
+def mostrar_situacao(e):
+    """Diz o que a pessoa precisa decidir e onde ler."""
+    id_, pausa = e.estado["id"], e.estado["pausa"]
+    linhas = ["", f"Custo até aqui: US$ {e.custo():.2f} de US$ {e.estado['limite_usd']:.2f}"]
+    if e.estado["situacao"] == "concluida":
+        linhas.append(f"✓ Concluída. Arquivos em {e.pasta}")
+    elif e.estado["situacao"] == "cancelada":
+        linhas.append("Cancelada.")
+    elif not pausa:
+        linhas.append(f"Para seguir: {FDE} continuar {id_}")
+    elif pausa["tipo"] == "falha":
+        linhas += [f"⏸ {pausa['passo']} falhou: {pausa['mensagem']}", f"Para tentar de novo: {FDE} continuar {id_}"]
+    elif pausa["tipo"] == "custo":
+        linhas += [f"⏸ {pausa['mensagem']}", f"Para seguir: {FDE} continuar {id_} --limite VALOR"]
+    else:
+        linhas += _decisao(e, pausa, id_)
+    avisar("\n".join(linhas))
+
+
+def _decisao(e, pausa, id_):
+    p = passo(e.definicao, pausa["passo"])
+    linhas = [f"⏸ {pausa['passo']}: {pausa['mensagem']}", "", "Leia antes de decidir:"]
+    a_ler = []
+    for i in ([p["id"]] if pausa["tipo"] == "revisao" else p["depende"]):
+        a_ler += [x for x in (passo(e.definicao, i).get("revisa"), i) if x and e.caminho_saida(x) and x not in a_ler]
+    for i in a_ler:
+        linhas.append(f"  {e.caminho_saida(i)}")
+        linhas += [f"    pendência: {x}" for x in e.passo(i)["pendencias"]]
+    resposta = " --resposta \"...\"" if p.get("aceita_resposta") else ""
+    linhas += ["", f"Aprovar:  {FDE} aprovar {id_}{resposta}", f"Devolver: {FDE} rejeitar {id_} --motivo \"...\""]
+    return linhas

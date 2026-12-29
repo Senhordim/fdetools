@@ -50,7 +50,7 @@ def _ler_json(caminho):
 def passo_novo():
     return {"situacao": "pendente", "versao": 0, "voltas": 0, "custo_usd": 0, "inicio": None,
             "fim": None, "session_id": None, "resumo": "", "pendencias": [], "veredito": None,
-            "critica": None, "hash": None, "ressalva": None}
+            "critica": None, "hash": None, "ressalva": None, "editado": False}
 
 
 class Execucao:
@@ -142,7 +142,7 @@ class Execucao:
         caminho = self.caminho_saida(passo_id)
         caminho.parent.mkdir(exist_ok=True)
         caminho.write_text(texto.rstrip("\n") + "\n", encoding="utf-8")
-        p["hash"] = _hash(caminho)
+        p.update(hash=_hash(caminho), editado=False)
         return caminho
 
     def mudou_desde_revisao(self, passo_id):

@@ -6,6 +6,7 @@ import re
 import sys
 from datetime import date, timedelta
 
+import squad_cli
 from nucleo import BASE, REGISTROS, Erro, garantir_registros, limpar, validar_data
 
 ACAO = re.compile(r"^- \[( |x)\] (A-\d+) \| (.*?) \| (.*?) \| (.*?) \| (.*)$")
@@ -142,6 +143,7 @@ def montar_parser():
     comando(acao, "add", cmd_acao_add, "registra uma ação", "texto", "--dono", "--prazo", "--origem")
     comando(acao, "feita", cmd_acao_feita, "conclui uma ação", "id")
     comando(acao, "lista", cmd_acao_lista, "lista as ações abertas")
+    squad_cli.registrar(sub)
     return ap
 
 
@@ -153,3 +155,6 @@ if __name__ == "__main__":
     except (Erro, OSError) as e:
         print(f"Erro: {e}", file=sys.stderr)
         sys.exit(1)
+    except KeyboardInterrupt:
+        print("\nInterrompido. O que terminou está salvo. Para retomar: .fdetools/fde squad continuar", file=sys.stderr)
+        sys.exit(130)
