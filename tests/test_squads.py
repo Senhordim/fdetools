@@ -12,7 +12,8 @@ class TestSquadsProntas(ComWorkspace):
 
     def test_agentes_sao_somente_leitura(self):
         for a in AGENTES.glob("*.md"):
-            self.assertRegex(a.read_text(), re.compile(r"^tools: Read, Grep, Glob$", re.M), a.name)
+            if a.stem != "fde-programador":  # o único que escreve, e só dentro do isolamento
+                self.assertRegex(a.read_text(), re.compile(r"^tools: Read, Grep, Glob$", re.M), a.name)
             self.assertIn(f"\nname: {a.stem}\n", a.read_text())
 
     def test_nao_sobra_instrucao_sem_passo(self):
@@ -44,6 +45,20 @@ class TestSquadsProntas(ComWorkspace):
         d = self.carregar("entrega")
         self.assertEqual((d["limite_usd"], d["codigo"]), (4, "obrigatorio"))
         self.assertEqual(d["passos"][-1]["publica"], {"handoff": "handoff.md"})
+
+    def test_construcao(self):
+        d = self.carregar("construcao")
+        self.assertEqual(d["codigo"], "obrigatorio")
+        self.assertEqual([p["id"] for p in d["passos"]],
+                         ["contexto", "plano", "revisao-plano", "aprovar-plano", "construir", "revisao-final", "receber"])
+        quem_programa = [p["id"] for s in SQUADS.iterdir() for p in self.carregar(s.name)["passos"]
+                         if p.get("agente") == "fde-programador"]
+        self.assertEqual(quem_programa, ["construir"])
+
+    def test_programador_so_trabalha_isolado(self):
+        self.importar_motor(); self.squad("x", [{"id": "a", "agente": "fde-programador"}])
+        with self.assertRaisesRegex(self.nucleo.Erro, "para_cada"):
+            self.definicao.carregar(self.base / "squads/x", AGENTES)
 
 
 if __name__ == "__main__":
