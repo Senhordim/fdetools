@@ -13,7 +13,7 @@ def carregar(pasta_squad, pasta_agentes):
     """Devolve a definição com os padrões aplicados, ou levanta Erro com todos os problemas."""
     arquivo = pasta_squad / "squad.json"
     if not arquivo.is_file():
-        raise Erro(f"Squad '{pasta_squad.name}' não existe. Veja as disponíveis: .fdetools/fde squad lista")
+        raise Erro(f"Squad '{pasta_squad.name}' não existe. Veja as disponíveis: .fdetools/fde squad list")
     try:
         d = json.loads(arquivo.read_text(encoding="utf-8"))
     except json.JSONDecodeError as e:

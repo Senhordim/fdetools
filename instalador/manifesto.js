@@ -4,9 +4,12 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { ErroDeUso, ORIGEM } from './comum.js';
+import { reconhecer, t } from './idioma.js';
 
 const REL = '.fdetools/manifesto.json';
-const ORIGENS = [['pacote/fdetools', '.fdetools'], ['pacote/claude', '.claude']];
+// O motor é comum; skills, agentes, squads, regras e modelos vêm em um dos idiomas.
+const origens = (idioma) => [['pacote/fdetools', '.fdetools'],
+  [`pacote/idiomas/${idioma}/fdetools`, '.fdetools'], [`pacote/idiomas/${idioma}/claude`, '.claude']];
 
 export const hash = (conteudo) => createHash('sha256').update(conteudo).digest('hex');
 
@@ -15,9 +18,9 @@ export function hashDoArquivo(p) {
 }
 
 /** Map de caminho no projeto -> conteúdo do pacote. */
-export function arquivosDoPacote() {
+export function arquivosDoPacote(idioma) {
   const mapa = new Map();
-  for (const [de, para] of ORIGENS) {
+  for (const [de, para] of origens(idioma)) {
     const raiz = path.join(ORIGEM, de);
     for (const e of fs.readdirSync(raiz, { recursive: true, withFileTypes: true })) {
       if (!e.isFile()) continue;
@@ -51,15 +54,26 @@ export function lerManifesto(destino) {
   // Num projeto compartilhado o manifesto vem do repositório: nunca saia das nossas pastas.
   const nosso = (rel) => /^\.(fdetools|claude)\//.test(rel) && !rel.split('/').includes('..');
   m.arquivos = Object.fromEntries(Object.entries(m.arquivos ?? {}).filter(([rel]) => nosso(rel)));
+  m.idioma = reconhecer(m.idioma) ?? 'pt-BR'; // até a 0.2.0 só havia português
   return m;
 }
 
 export function exigirManifesto(destino) {
   const m = lerManifesto(destino);
-  if (!m) throw new ErroDeUso('O fdetools não está instalado aqui. Para instalar: npx fdetools init');
+  if (!m) throw new ErroDeUso(t('O fdetools não está instalado aqui. Para instalar: npx fdetools init'));
   return m;
 }
 
 export function gravarManifesto(destino, dados) {
   gravarArquivo(destino, REL, JSON.stringify(dados, null, 2) + '\n');
+}
+
+/** Apaga as pastas vazias de `rel` para cima, sem passar da raiz do projeto. */
+export function podar(destino, rel) {
+  for (let d = path.dirname(rel); d !== '.'; d = path.dirname(d)) {
+    const p = path.join(destino, d);
+    if (!fs.existsSync(p)) continue;
+    if (fs.readdirSync(p).length) return;
+    fs.rmdirSync(p);
+  }
 }

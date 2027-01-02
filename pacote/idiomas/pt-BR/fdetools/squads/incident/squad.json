@@ -1,0 +1,16 @@
+{
+  "nome": "Incidente",
+  "descricao": "Do sintoma à causa comprovada, com relatório e mensagem ao cliente",
+  "entrada": "Conte o que acontece, desde quando e quem é afetado. Anexe os logs com --anexo.",
+  "limite_usd": 4,
+  "passos": [
+    {"id": "registros", "agente": "fde-investigador"},
+    {"id": "codigo", "agente": "fde-investigador", "requer_codigo": true},
+    {"id": "diagnostico", "agente": "fde-diagnosticador", "depende": ["registros", "codigo"]},
+    {"id": "critica", "agente": "fde-cetico", "depende": ["diagnostico"], "revisa": "diagnostico"},
+    {"id": "confirmar-causa", "checkpoint": "Faça a verificação proposta e conte o resultado. Sem confirmação, o relatório tratará a causa como hipótese.", "depende": ["critica"], "aceita_resposta": true},
+    {"id": "relatorio", "agente": "fde-redator", "depende": ["confirmar-causa"]},
+    {"id": "revisao", "agente": "fde-revisor", "depende": ["relatorio"], "revisa": "relatorio"},
+    {"id": "aprovar", "checkpoint": "Aprovar o relatório e a mensagem ao cliente? Nada será enviado.", "depende": ["revisao"], "publica": {"relatorio": "incidente.md"}}
+  ]
+}

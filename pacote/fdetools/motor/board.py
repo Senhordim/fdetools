@@ -99,10 +99,10 @@ def _comandos(e, situacao):
     id_, pausa = e.estado["id"], e.estado["pausa"]
     if situacao == "decisao":
         aceita = passo_da_definicao(e.definicao, pausa["passo"]).get("aceita_resposta")
-        return [f"{FDE} aprovar {id_}" + (' --resposta "..."' if aceita else ""), f'{FDE} rejeitar {id_} --motivo "..."']
+        return [f"{FDE} approve {id_}" + (' --answer "..."' if aceita else ""), f'{FDE} reject {id_} --reason "..."']
     if situacao == "custo":
-        return [f"{FDE} continuar {id_} --limite VALOR"]
-    return [f"{FDE} continuar {id_}"] if situacao in ("falha", "interrompida", "parada") else []
+        return [f"{FDE} continue {id_} --limit N"]
+    return [f"{FDE} continue {id_}"] if situacao in ("falha", "interrompida", "parada") else []
 
 
 def _passo(e, p, coluna, situacao):
@@ -203,11 +203,11 @@ def _abrir_servidor(porta):
         try:
             return _Servidor(("127.0.0.1", p), _Pedido)
         except PermissionError:
-            raise Erro(f"O sistema não deixa usar a porta {p}. Escolha outra com --porta.") from None
+            raise Erro(f"O sistema não deixa usar a porta {p}. Escolha outra com --port.") from None
         except OSError:
             continue
-    raise Erro(f"A porta {portas[0]} está ocupada. Escolha outra com --porta." if porta
-               else f"As portas de {portas[0]} a {portas[-1]} estão ocupadas. Escolha outra com --porta.")
+    raise Erro(f"A porta {portas[0]} está ocupada. Escolha outra com --port." if porta
+               else f"As portas de {portas[0]} a {portas[-1]} estão ocupadas. Escolha outra com --port.")
 
 
 def _ocupada(porta):

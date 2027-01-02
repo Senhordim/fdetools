@@ -16,9 +16,9 @@ test('projeto existente fica igual e o git não vê nada', (t) => {
   assert.equal(ler(d, 'CLAUDE.md'), 'regras da casa\n');
   assert.ok(existe(d, '.fdetools/registros/projeto.md'));
   assert.ok(existe(d, '.fdetools/registros/documentos'));
-  assert.ok(existe(d, '.claude/skills/fde-dia/SKILL.md'));
+  assert.ok(existe(d, '.claude/skills/fde-day/SKILL.md'));
   assert.ok(existe(d, '.claude/agents/fde-revisor.md'));
-  assert.match(r.texto, /\/fde-inicio/);
+  assert.match(r.texto, /\/fde-start/);
 });
 
 test('pasta vazia funciona e, com git init depois, os registros seguem ignorados', (t) => {
@@ -50,7 +50,7 @@ test('configuração existente é preservada', (t) => {
 });
 
 test('mesclar é idempotente e desmesclar devolve o original', () => {
-  const nossa = { permissions: { allow: ['Bash(.fdetools/fde resumo:*)'] }, hooks: { PreToolUse: [{ matcher: 'Bash', hooks: [{ type: 'command', command: 'x/.fdetools/motor/guarda.py' }] }] } };
+  const nossa = { permissions: { allow: ['Bash(.fdetools/fde summary:*)'] }, hooks: { PreToolUse: [{ matcher: 'Bash', hooks: [{ type: 'command', command: 'x/.fdetools/motor/guarda.py' }] }] } };
   for (const minha of [{}, { a: 1 }, { permissions: { allow: ['Bash(ls)'] } }, { hooks: { PreToolUse: [{ matcher: 'Bash', hooks: [{ type: 'command', command: 'meu' }] }] } }]) {
     const { config, postos } = mesclar(minha, nossa);
     assert.deepEqual(mesclar(config, nossa), { config, postos: {} });
@@ -60,19 +60,19 @@ test('mesclar é idempotente e desmesclar devolve o original', () => {
 
 test('compartilhar versiona a squad, nunca os registros', (t) => {
   const d = projeto(t);
-  assert.equal(rodar(d, ['init', '--compartilhar']).codigo, 0);
+  assert.equal(rodar(d, ['init', '--shared']).codigo, 0);
   assert.ok(lerJson(d, '.claude/settings.json').hooks.PreToolUse);
   assert.ok(!existe(d, LOCAL));
   escrever(d, '.fdetools/execucoes/x/estado.json', '{}');
   const s = git(d, 'status', '--porcelain', '-uall');
-  assert.match(s, /\.claude\/skills\/fde-dia/);
+  assert.match(s, /\.claude\/skills\/fde-day/);
   assert.match(s, /\.fdetools\/motor\/guarda\.py/);
   assert.doesNotMatch(s, /\.fdetools\/registros\/|execucoes\/|copia-/);
 });
 
 test('quem clona um projeto compartilhado recebe registros vazios no primeiro uso', (t) => {
   const d = projeto(t);
-  rodar(d, ['init', '--compartilhar']);
+  rodar(d, ['init', '--shared']);
   fs.rmSync(path.join(d, '.fdetools/registros'), { recursive: true });
   const r = spawnSync(path.join(d, '.fdetools/fde'), ['resumo'], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
@@ -94,8 +94,8 @@ test('não escreve nada quando recusa', async (t) => {
     recusa(d, /npx fdetools update/);
   });
   await t.test('skill alheia com o mesmo nome', (t) => {
-    const d = pasta(t); escrever(d, '.claude/skills/fde-dia/SKILL.md', 'minha');
-    recusa(d, /fde-dia/);
+    const d = pasta(t); escrever(d, '.claude/skills/fde-day/SKILL.md', 'minha');
+    recusa(d, /fde-day/);
   });
   await t.test('JSON inválido', (t) => {
     const d = pasta(t); escrever(d, LOCAL, '{ // oi');
@@ -106,7 +106,7 @@ test('não escreve nada quando recusa', async (t) => {
     recusa(d, /inválido/);
   });
   await t.test('settings.local.json versionado', (t) => {
-    recusa(projeto(t, { [LOCAL]: '{}' }), /--compartilhar/);
+    recusa(projeto(t, { [LOCAL]: '{}' }), /--shared/);
   });
   await t.test('subpasta de repositório', (t) => {
     const d = projeto(t);
@@ -163,14 +163,14 @@ test('permissões: consultar é livre, decidir pela pessoa pergunta', (t) => {
   const d = pasta(t);
   rodar(d, ['init']);
   const p = lerJson(d, LOCAL).permissions;
-  for (const c of ['lista', 'status', 'validar']) assert.ok(p.allow.includes(`Bash(.fdetools/fde squad ${c}:*)`), c);
+  for (const c of ['list', 'status', 'validate']) assert.ok(p.allow.includes(`Bash(.fdetools/fde squad ${c}:*)`), c);
   assert.ok(p.allow.includes('Bash(.fdetools/fde board:*)'));
-  for (const c of ['aprovar', 'rejeitar']) assert.ok(p.ask.includes(`Bash(.fdetools/fde squad ${c}:*)`), c);
-  assert.ok(![...p.allow, ...p.ask].some((r) => /rodar|continuar/.test(r)));
+  for (const c of ['approve', 'reject', 'aprovar', 'rejeitar']) assert.ok(p.ask.includes(`Bash(.fdetools/fde squad ${c}:*)`), c);
+  assert.ok(![...p.allow, ...p.ask].some((r) => /rodar|continuar|run|continue/.test(r)));
 });
 
 test('compartilhado não versiona as cópias de trabalho das construções', (t) => {
-  const d = projeto(t); rodar(d, ['init', '--compartilhar']);
+  const d = projeto(t); rodar(d, ['init', '--shared']);
   escrever(d, '.fdetools/arvores/e1/a.txt', 'x');
   assert.doesNotMatch(git(d, 'status', '--porcelain', '-uall'), /arvores/);
 });

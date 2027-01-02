@@ -36,8 +36,8 @@ MCP_ESCREVE = {"send", "create", "update", "delete", "remove", "add", "edit", "p
 
 
 SQUAD = re.compile(r"\bfde(\.py)?[\"']?\s+squad\b")
-ACEITE = re.compile(r"(^|\s)[\"']?--aceitar-sensiveis\b")
-DECISAO = re.compile(SQUAD.pattern + r"\s+(aprovar|rejeitar)\b")
+ACEITE = re.compile(r"(^|\s)[\"']?--(accept-sensitive|aceitar-sensiveis)\b")
+DECISAO = re.compile(SQUAD.pattern + r"\s+(approve|reject|aprovar|rejeitar)\b")
 SO_LEEM = {"cat", "head", "tail", "less", "ls", "wc", "grep", "diff", "cd", "fde", "echo", "printf", "jq", "cut", "stat", "pwd"}
 
 
@@ -77,7 +77,7 @@ def _so_le(comando):
 
 
 def checar_squads(ferramenta, entrada, cwd):
-    aviso = "As execuções só mudam pelo motor. Para decidir, use .fdetools/fde squad aprovar ou rejeitar, com o ok da pessoa."
+    aviso = "As execuções só mudam pelo motor. Para decidir, use .fdetools/fde squad approve ou reject, com o ok da pessoa."
     if ferramenta != "Bash":
         caminho = entrada.get("file_path") or entrada.get("notebook_path")
         if ferramenta in ("Write", "Edit", "NotebookEdit") and caminho and _em_execucoes(caminho, cwd):

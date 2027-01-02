@@ -239,7 +239,7 @@ function desenhar() {
     document.title = 'Board · fdetools';
     tela.replaceChildren(el('div', { class: 'vazio' }, el('h1', {}, 'Nenhuma squad rodou ainda'),
       el('p', {}, 'Peça na conversa do Claude Code, com /fde-squad, ou rode no terminal:'),
-      el('p', {}, el('code', {}, '.fdetools/fde squad rodar <squad> "pedido"')),
+      el('p', {}, el('code', {}, '.fdetools/fde squad run <squad> "pedido"')),
       el('p', { class: 'fraco' }, 'Ela aparece aqui assim que começar.')));
     return;
   }

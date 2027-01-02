@@ -351,7 +351,7 @@ class _Construcao:
                 raise _Pausa("falha", "Os testes já falham antes de qualquer mudança. Eles rodam sem rede e "
                              "sem ver .env, chaves e credenciais: se dependem disso, comece de novo e diga no pedido "
                              "quais testes rodar. Se é defeito, corrija e comece de novo, ou "
-                             f"continue com --orientacao para que esta seja a primeira tarefa.\n{_fim(saida)}")
+                             f"continue com --guidance para que esta seja a primeira tarefa.\n{_fim(saida)}")
             if codigo:
                 self.p["tarefas"].insert(0, _nova({
                     "titulo": "Fazer os testes existentes passarem", "arquivos": [],

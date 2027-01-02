@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { t } from './idioma.js';
 
 export class ErroDeUso extends Error {}
 
@@ -31,7 +32,7 @@ export function recusarSeEmExecucao(destino) {
   const ocupada = travas.length && saida('python3', ['-c', TESTA_TRAVA, ...travas]);
   if (ocupada) {
     const nome = path.basename(path.dirname(ocupada.split('\n')[0]));
-    throw new ErroDeUso(`A execução ${nome} está em andamento. Espere terminar ou interrompa com Ctrl+C.`);
+    throw new ErroDeUso(t('A execução {nome} está em andamento. Espere terminar ou interrompa com Ctrl+C.', { nome }));
   }
 }
 

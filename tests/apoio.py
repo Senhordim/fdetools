@@ -8,6 +8,7 @@ PACOTE = REPO / "pacote"
 
 class ComWorkspace(unittest.TestCase):
     """Cada teste roda num projeto temporário com o fdetools instalado."""
+    IDIOMA = "pt-BR"
 
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory(prefix="proj eto ç ")
@@ -16,7 +17,10 @@ class ComWorkspace(unittest.TestCase):
         self.base = self.raiz / ".fdetools"
         sem_cache = shutil.ignore_patterns("__pycache__")
         shutil.copytree(PACOTE / "fdetools", self.base, ignore=sem_cache)
-        shutil.copytree(PACOTE / "claude", self.raiz / ".claude", ignore=sem_cache)
+        textos = PACOTE / "idiomas" / self.IDIOMA
+        shutil.copytree(textos / "fdetools", self.base, dirs_exist_ok=True)
+        shutil.copytree(textos / "claude", self.raiz / ".claude")
+        (self.base / "manifesto.json").write_text(json.dumps({"idioma": self.IDIOMA}))
         shutil.copytree(self.base / "modelos/registros", self.base / "registros")
         self.registros = self.base / "registros"
         self.env = {k: v for k, v in os.environ.items() if not k.startswith("FDE_")}

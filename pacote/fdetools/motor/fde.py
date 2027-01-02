@@ -178,32 +178,63 @@ def cmd_board(a):
     board.servir(a.porta, abrir=not a.sem_abrir)
 
 
+# Nomes até a versão 0.2.0. Continuam valendo, sem aparecer na ajuda.
+COMANDOS_ANTIGOS = {"resumo": "summary", "acao": "action", "decisao": "decision", "sessao": "session"}
+SUBCOMANDOS_ANTIGOS = {
+    "action": {"feita": "done", "lista": "list"},
+    "squad": {"lista": "list", "validar": "validate", "rodar": "run", "continuar": "continue", "aprovar": "approve",
+              "rejeitar": "reject", "cancelar": "cancel"},
+}
+OPCOES_ANTIGAS = {
+    "--hoje": "--today", "--motivo": "--reason", "--quem": "--by", "--origem": "--source", "--dono": "--owner", "--prazo": "--due",
+    "--porta": "--port", "--sem-abrir": "--no-open", "--anexo": "--attach", "--limite": "--limit", "--resposta": "--answer",
+    "--orientacao": "--guidance", "--passo": "--step", "--mascarar": "--mask", "--aceitar-sensiveis": "--accept-sensitive",
+}
+
+
+def nomes_novos(args):
+    """Troca os nomes antigos pelos atuais. Textos da pessoa não mudam: só o comando, o subcomando e as opções."""
+    args = list(args)
+    if args:
+        args[0] = COMANDOS_ANTIGOS.get(args[0], args[0])
+    if len(args) > 1:
+        args[1] = SUBCOMANDOS_ANTIGOS.get(args[0], {}).get(args[1], args[1])
+    for i, a in enumerate(args):
+        if a == "--":
+            break
+        nome, igual, valor = a.partition("=")
+        args[i] = OPCOES_ANTIGAS.get(nome, nome) + igual + valor
+    return args
+
+
 def montar_parser():
-    ap = argparse.ArgumentParser(prog=".fdetools/fde", description=__doc__)
+    ap = argparse.ArgumentParser(prog=".fdetools/fde", description="Ações, decisões e squads do projeto.")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     def comando(pai, nome, func, ajuda, *args):
         c = pai.add_parser(nome, help=ajuda)
-        for arg in args:
-            c.add_argument(arg)
+        for opcao, destino in args:
+            opcional = {"dest": destino} if opcao.startswith("-") else {}
+            c.add_argument(opcao if opcional else destino, metavar=opcao.strip("-").upper() if opcional else opcao, **opcional)
         c.set_defaults(func=func)
         return c
 
-    comando(sub, "resumo", cmd_resumo, "ações abertas, por prazo, e acessos pendentes", "--hoje")
-    comando(sub, "decisao", cmd_decisao, "registra uma decisão", "texto", "--motivo", "--quem", "--origem")
-    comando(sub, "sessao", cmd_sessao, "regras e situação, para o início da conversa")
-    comando(sub, "board", cmd_board, "mostra os agentes trabalhando, no navegador", "--porta").add_argument(
-        "--sem-abrir", action="store_true", help="só mostra o endereço")
-    acao = sub.add_parser("acao", help="ações do projeto").add_subparsers(dest="sub", required=True)
-    comando(acao, "add", cmd_acao_add, "registra uma ação", "texto", "--dono", "--prazo", "--origem")
-    comando(acao, "feita", cmd_acao_feita, "conclui uma ação", "id")
-    comando(acao, "lista", cmd_acao_lista, "lista as ações abertas")
+    origem = ("--source", "origem")
+    comando(sub, "summary", cmd_resumo, "ações abertas, por prazo, e acessos pendentes", ("--today", "hoje"))
+    comando(sub, "decision", cmd_decisao, "registra uma decisão", ("text", "texto"), ("--reason", "motivo"), ("--by", "quem"), origem)
+    comando(sub, "session", cmd_sessao, "regras e situação, para o início da conversa")
+    comando(sub, "board", cmd_board, "mostra os agentes trabalhando, no navegador", ("--port", "porta")).add_argument(
+        "--no-open", dest="sem_abrir", action="store_true", help="só mostra o endereço")
+    acao = sub.add_parser("action", help="ações do projeto").add_subparsers(dest="sub", required=True)
+    comando(acao, "add", cmd_acao_add, "registra uma ação", ("text", "texto"), ("--owner", "dono"), ("--due", "prazo"), origem)
+    comando(acao, "done", cmd_acao_feita, "conclui uma ação", ("id", "id"))
+    comando(acao, "list", cmd_acao_lista, "lista as ações abertas")
     squad_cli.registrar(sub)
     return ap
 
 
 if __name__ == "__main__":
-    args = montar_parser().parse_args()
+    args = montar_parser().parse_args(nomes_novos(sys.argv[1:]))
     try:
         garantir_registros()
         args.func(args)
@@ -211,5 +242,5 @@ if __name__ == "__main__":
         print(f"Erro: {e}", file=sys.stderr)
         sys.exit(1)
     except KeyboardInterrupt:
-        print("\nInterrompido. O que terminou está salvo. Para retomar: .fdetools/fde squad continuar", file=sys.stderr)
+        print("\nInterrompido. O que terminou está salvo. Para retomar: .fdetools/fde squad continue", file=sys.stderr)
         sys.exit(130)

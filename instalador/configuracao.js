@@ -3,9 +3,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { ErroDeUso } from './comum.js';
+import { t } from './idioma.js';
 
-const LIVRES = ['resumo', 'acao', 'decisao', 'board', 'squad lista', 'squad status', 'squad validar'];
-const DA_PESSOA = ['squad aprovar', 'squad rejeitar']; // rodar e continuar seguem a regra normal: gastam dinheiro
+const LIVRES = ['summary', 'action', 'decision', 'board', 'squad list', 'squad status', 'squad validate'];
+const DA_PESSOA = ['squad approve', 'squad reject', 'squad aprovar', 'squad rejeitar']; // run e continue seguem a regra normal: gastam dinheiro
 const regra = (c) => `Bash(.fdetools/fde ${c}:*)`;
 
 export const NOSSA = {
@@ -16,7 +17,7 @@ export const NOSSA = {
       hooks: [{ type: 'command', command: 'python3 "$CLAUDE_PROJECT_DIR/.fdetools/motor/guarda.py"' }],
     }],
     SessionStart: [{
-      hooks: [{ type: 'command', command: '"$CLAUDE_PROJECT_DIR/.fdetools/fde" sessao 2>&1 || true' }],
+      hooks: [{ type: 'command', command: '"$CLAUDE_PROJECT_DIR/.fdetools/fde" session 2>&1 || true' }],
     }],
   },
 };
@@ -74,7 +75,7 @@ export function lerConfig(destino, modo) {
   const listas = (v) => v === undefined || (objeto(v) && ['allow', 'ask', 'deny', 'PreToolUse', 'SessionStart']
     .every((k) => v[k] === undefined || Array.isArray(v[k])));
   if (!objeto(c) || !listas(c.permissions) || !listas(c.hooks)) {
-    throw new ErroDeUso(`${rel} é inválido. Corrija o arquivo e rode de novo; nada foi alterado.`);
+    throw new ErroDeUso(t('{rel} é inválido. Corrija o arquivo e rode de novo; nada foi alterado.', { rel }));
   }
   return c;
 }

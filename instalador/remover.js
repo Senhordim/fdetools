@@ -2,26 +2,18 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { ErroDeUso, excluirDoGit, recusarSeEmExecucao } from './comum.js';
 import { arquivoDe, desmesclar, gravarConfig, lerConfig } from './configuracao.js';
-import { exigirManifesto, hashDoArquivo } from './manifesto.js';
-
-/** Apaga as pastas vazias de `rel` para cima, sem passar da raiz do projeto. */
-function podar(destino, rel) {
-  for (let d = path.dirname(rel); d !== '.'; d = path.dirname(d)) {
-    const p = path.join(destino, d);
-    if (!fs.existsSync(p)) continue;
-    if (fs.readdirSync(p).length) return;
-    fs.rmdirSync(p);
-  }
-}
+import { t, usarIdioma } from './idioma.js';
+import { exigirManifesto, hashDoArquivo, podar } from './manifesto.js';
 
 export async function remover(destino) {
   destino = fs.realpathSync(destino);
   const manifesto = exigirManifesto(destino);
+  usarIdioma(manifesto.idioma);
   recusarSeEmExecucao(destino);
   const arvores = path.join(destino, '.fdetools/arvores');
   const abertas = fs.existsSync(arvores) ? fs.readdirSync(arvores).filter((n) => !n.endsWith('-tmp')) : [];
   if (abertas.length) {
-    throw new ErroDeUso(`Há construção em aberto. Conclua ou cancele antes de remover:\n${abertas.map((n) => `  .fdetools/fde squad cancelar ${n}`).join('\n')}`);
+    throw new ErroDeUso(`${t('Há construção em aberto. Conclua ou cancele antes de remover:')}\n${abertas.map((n) => `  .fdetools/fde squad cancel ${n}`).join('\n')}`);
   }
   const rel = arquivoDe(manifesto.modo);
   const config = lerConfig(destino, manifesto.modo);
@@ -42,11 +34,11 @@ export async function remover(destino) {
   for (const arquivo of [...Object.keys(manifesto.arquivos), rel]) podar(destino, arquivo);
   if (manifesto.modo === 'privado') excluirDoGit(destino, false);
 
-  console.log('fdetools removido. Ficaram com você, fora do git:');
+  console.log(t('fdetools removido. Ficaram com você, fora do git:'));
   console.log('  .fdetools/registros/\n  .fdetools/execucoes/');
   if (fs.existsSync(path.join(destino, '.fdetools/squads'))) console.log('  .fdetools/squads/');
   if (mantidos.length) {
-    console.log(`\nVocê alterou estes arquivos, então não os apaguei:\n${mantidos.map((r) => `  ${r}`).join('\n')}`);
+    console.log(`\n${t('Você alterou estes arquivos, então não os apaguei:')}\n${mantidos.map((r) => `  ${r}`).join('\n')}`);
   }
-  console.log('\nSe não precisar mais dos registros, apague a pasta .fdetools.');
+  console.log(t('\nSe não precisar mais dos registros, apague a pasta .fdetools.'));
 }

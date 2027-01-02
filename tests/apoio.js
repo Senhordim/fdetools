@@ -41,7 +41,8 @@ export function projeto(t, arquivos = {}) {
 }
 
 export function rodar(d, args, opcoes = {}) {
-  const r = spawnSync(process.execPath, [BIN, ...args], { cwd: d, encoding: 'utf8', ...opcoes });
+  const env = { ...(opcoes.env ?? process.env), LC_ALL: opcoes.idioma ?? 'pt_BR.UTF-8' };
+  const r = spawnSync(process.execPath, [BIN, ...args], { cwd: d, encoding: 'utf8', ...opcoes, env });
   return { codigo: r.status, texto: r.stdout + r.stderr };
 }
 

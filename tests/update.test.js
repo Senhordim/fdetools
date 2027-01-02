@@ -8,7 +8,7 @@ import { hash } from '../instalador/manifesto.js';
 import { escrever, existe, git, ler, lerJson, pasta, projeto, retrato, rodar } from './apoio.js';
 
 const MANIFESTO = '.fdetools/manifesto.json';
-const DIA = '.claude/skills/fde-dia/SKILL.md';
+const DIA = '.claude/skills/fde-day/SKILL.md';
 const LOCAL = '.claude/settings.local.json';
 
 /** Faz de conta que `rel` foi instalado por uma versão antiga com outro texto. */
@@ -42,7 +42,7 @@ test('update preserva o que a pessoa alterou e grava .novo', (t) => {
   const r = rodar(d, ['update']);
   assert.equal(ler(d, DIA), 'do meu jeito');
   assert.equal(ler(d, DIA + '.novo'), atual);
-  assert.match(r.texto, /fde-dia\/SKILL\.md\.novo/);
+  assert.match(r.texto, /fde-day\/SKILL\.md\.novo/);
   assert.equal(git(d, 'status', '--porcelain'), '');
 });
 
@@ -112,7 +112,7 @@ test('update e remover recusam com execução em andamento', async (t) => {
   const p = spawn('python3', ['-c', 'import fcntl,sys,time; f=open(sys.argv[1],"r+"); fcntl.flock(f,fcntl.LOCK_EX); print("ok",flush=True); time.sleep(30)', trava]);
   t.after(() => p.kill('SIGKILL'));
   await once(p.stdout, 'data');
-  for (const c of ['update', 'remover']) {
+  for (const c of ['update', 'remove']) {
     const r = rodar(d, [c]);
     assert.equal(r.codigo, 1, r.texto);
     assert.match(r.texto, /2026-x/);
@@ -123,19 +123,19 @@ test('update e remover recusam com execução em andamento', async (t) => {
 
 test('update e remover mantêm regras da pessoa que citam o fdetools', (t) => {
   const d = pasta(t);
-  const igualANossa = 'Bash(.fdetools/fde resumo:*)';
+  const igualANossa = 'Bash(.fdetools/fde summary:*)';
   escrever(d, LOCAL, { permissions: { allow: [igualANossa] } });
   rodar(d, ['init']);
   const c = lerJson(d, LOCAL);
-  c.permissions.allow.push('Bash(.fdetools/fde squad rodar:*)');
+  c.permissions.allow.push('Bash(.fdetools/fde squad run:*)');
   c.permissions.deny = ['Edit(.fdetools/motor/**)'];
   c.hooks.PostToolUse = [{ hooks: [{ type: 'command', command: 'cp .fdetools/registros/acoes.md ~/copia' }] }];
   escrever(d, LOCAL, c);
   rodar(d, ['update']);
   assert.deepEqual(lerJson(d, LOCAL).permissions.deny, c.permissions.deny);
-  rodar(d, ['remover']);
+  rodar(d, ['remove']);
   assert.deepEqual(lerJson(d, LOCAL), {
-    permissions: { allow: [igualANossa, 'Bash(.fdetools/fde squad rodar:*)'], deny: c.permissions.deny },
+    permissions: { allow: [igualANossa, 'Bash(.fdetools/fde squad run:*)'], deny: c.permissions.deny },
     hooks: { PostToolUse: c.hooks.PostToolUse },
   });
 });

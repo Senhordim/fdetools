@@ -1,8 +1,8 @@
 import re, unittest
 from apoio import PACOTE, ComWorkspace
 
-SQUADS = PACOTE / "fdetools/squads"
-AGENTES = PACOTE / "claude/agents"
+SQUADS = PACOTE / "idiomas/pt-BR/fdetools/squads"
+AGENTES = PACOTE / "idiomas/pt-BR/claude/agents"
 
 
 class TestSquadsProntas(ComWorkspace):
@@ -36,18 +36,18 @@ class TestSquadsProntas(ComWorkspace):
         self.assertEqual(publica, {"escopo": "escopo.md", "solucao": "solucao.md"})
 
     def test_incidente(self):
-        d = self.carregar("incidente")
+        d = self.carregar("incident")
         self.assertEqual((d["limite_usd"], d["codigo"]), (4, "opcional"))
         self.assertEqual([p["id"] for p in d["passos"]],
                          ["registros", "codigo", "diagnostico", "critica", "confirmar-causa", "relatorio", "revisao", "aprovar"])
 
     def test_entrega(self):
-        d = self.carregar("entrega")
+        d = self.carregar("delivery")
         self.assertEqual((d["limite_usd"], d["codigo"]), (4, "obrigatorio"))
         self.assertEqual(d["passos"][-1]["publica"], {"handoff": "handoff.md"})
 
     def test_construcao(self):
-        d = self.carregar("construcao")
+        d = self.carregar("build")
         self.assertEqual(d["codigo"], "obrigatorio")
         self.assertEqual([p["id"] for p in d["passos"]],
                          ["contexto", "plano", "revisao-plano", "aprovar-plano", "construir", "revisao-final", "receber"])
