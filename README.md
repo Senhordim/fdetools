@@ -395,6 +395,7 @@ PYTHON=/usr/bin/python3 tests/rodar.sh  # com outro Python
 | `pacote/` | O que é copiado para o projeto |
 | `pacote/fdetools/motor/` | O motor, em Python e sem dependências |
 | `docs/` | Desenhos e planos das partes principais |
+| `docs/guia/` | A fonte do guia em PDF. Edite `guia.html` e rode `docs/guia/gerar.sh`, com o Chrome instalado |
 | `tests/` | Testes, com um substituto do Claude que não gera custo |
 
 ## Créditos
