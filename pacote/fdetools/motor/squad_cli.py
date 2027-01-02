@@ -188,6 +188,9 @@ def cmd_continuar(a):
             raise Erro(f"Já foram gastos US$ {e.custo():.2f}. Informe um limite maior: {FDE} continuar --limite VALOR")
         if a.orientacao and not any(e.progresso(i) for i in _construtores(e.definicao)):
             raise Erro("A orientação é para o programador, e a construção ainda não começou.")
+        liberados = construcao.liberar_sensiveis(e, bool(a.orientacao)) if a.aceitar_sensiveis else 0
+        if a.aceitar_sensiveis and not liberados and not a.orientacao:
+            raise Erro("Não há nenhum dado sensível esperando para aceitar.")
         a.orientacao, _, notas = _conferir(a, "orientação", a.orientacao, estado=e.estado)
         e.estado.update(notas)
         for i in _construtores(e.definicao):
@@ -346,6 +349,8 @@ def mostrar_situacao(e, branch=None):
         linhas.append(f"Para seguir: {FDE} continuar {id_}")
     elif pausa["tipo"] == "falha":
         linhas += [f"⏸ {pausa['passo']} falhou: {pausa['mensagem']}", f"Para tentar de novo: {FDE} continuar {id_}"]
+        if construcao.tem_barrados(e, pausa["passo"]):
+            linhas.append(f"Se não for segredo de verdade, aceite o que foi apontado: {FDE} continuar {id_} --aceitar-sensiveis")
         if e.progresso(pausa["passo"]):
             linhas.append(f"Com um recado ao programador: {FDE} continuar {id_} --orientacao \"...\"")
     elif pausa["tipo"] == "custo":

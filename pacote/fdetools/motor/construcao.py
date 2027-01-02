@@ -3,6 +3,7 @@
 Para cada tarefa: o programador escreve, o motor testa, o revisor lê o diff e o motor
 faz o commit. Nada toca os arquivos nem a branch da pessoa, e nada é enviado.
 """
+import hashlib
 import json
 import os
 import re
@@ -13,6 +14,7 @@ from pathlib import Path
 
 import agente
 import isolamento
+import sensiveis
 from agente import Resultado
 from execucao import carimbo
 from nucleo import AGENTES, RAIZ, Erro
@@ -46,14 +48,20 @@ class _Pausa(Exception):
         self.tipo = tipo
 
 
-def git(*args, cwd=RAIZ, ok=True):
+def git(*args, cwd=RAIZ, ok=True, bruto=False):
     ambiente = {k: v for k, v in os.environ.items() if not k.startswith("GIT_") or k.startswith(("GIT_AUTHOR", "GIT_COMMITTER"))}
     r = subprocess.run(["git", "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", "-c", "commit.gpgsign=false",
                         "-c", "core.quotePath=false", *args], cwd=cwd, env=ambiente, stdin=subprocess.DEVNULL,
-                       capture_output=True, text=True, encoding="utf-8", errors="replace")
+                       capture_output=True)
     if ok and r.returncode:
-        raise Erro(f"O git falhou em {' '.join(args[:2])}: {r.stderr.strip()[-500:]}")
-    return r.stdout.strip("\n") if r.returncode == 0 else None
+        raise Erro(f"O git falhou em {' '.join(args[:2])}: {_texto(r.stderr).strip()[-500:]}")
+    if r.returncode:
+        return None
+    return r.stdout if bruto else _texto(r.stdout).strip("\n")
+
+
+def _texto(saida):
+    return saida.decode("utf-8", "replace").replace("\r\n", "\n").replace("\r", "\n")
 
 
 def superpowers():
@@ -152,6 +160,30 @@ def _marcar_pronta(tarefa, commit, alterados):
     tarefa.update(situacao="pronta", critica=None, commit=commit, alterados=alterados)
 
 
+def liberar_sensiveis(execucao, com_recado):
+    """Aceita os segredos que barraram uma tarefa, e só eles. Devolve quantos eram."""
+    total = 0
+    for passo in execucao.definicao["passos"]:
+        p = execucao.progresso(passo["id"])
+        for t in p["tarefas"] if p else []:
+            barrados = t.pop("barrados", None)
+            if barrados:
+                total += len(barrados)
+                p["aceitos"] = sorted({*p.get("aceitos", []), *(b["marca"] for b in barrados)})
+                t.update(critica=None, voltas=0, liberada=not com_recado)  # sem recado, o código já está pronto para testar
+                execucao.gravar_progresso(passo["id"], p)
+    return total
+
+
+def tem_barrados(execucao, passo_id):
+    return any(t.get("barrados") for t in (execucao.progresso(passo_id) or {}).get("tarefas", []))
+
+
+def _marca(achado):
+    """Reconhece o mesmo segredo depois, sem guardá-lo."""
+    return hashlib.sha256(f"{achado.tipo}\0{achado.valor}".encode()).hexdigest()[:20]
+
+
 def sobrou(execucao):
     """Se uma limpeza interrompida deixou a cópia ou o registro dela no git."""
     arvore = execucao.arvore
@@ -240,9 +272,9 @@ class _Construcao:
         self.p["fase"] = {"nome": nome, "tarefa": tarefa, "inicio": carimbo()} if nome else None
         self.salvar()
 
-    def git(self, *args, ok=True):
+    def git(self, *args, ok=True, bruto=False):
         # Caminhos explícitos: o .git da cópia é um arquivo que o agente alcança.
-        return git(f"--git-dir={self.p['gitdir']}", f"--work-tree={self.arvore}", *args, cwd=self.arvore, ok=ok)
+        return git(f"--git-dir={self.p['gitdir']}", f"--work-tree={self.arvore}", *args, cwd=self.arvore, ok=ok, bruto=bruto)
 
     def _diff(self, *args):
         return self.git("diff", "--no-ext-diff", "--no-textconv", "--no-color", *args)
@@ -350,16 +382,22 @@ class _Construcao:
             gasto, limite = self.execucao.custo(), self.execucao.estado["limite_usd"]
             if gasto >= limite:  # só aqui: parar antes da revisão desperdiçaria o que já foi programado
                 raise _Pausa("custo", f"A execução já gastou US$ {gasto:.2f}, e o limite é US$ {limite:.2f}.")
-            self._fase("programando", n)
-            r = self._chamar(lambda: self._programar(n, tarefa))
-            tarefa["resumo"], tarefa["pendencias"] = r.dados["resumo"], r.dados["pendencias"]
-            self._anotar_refs()
+            liberada = tarefa.pop("liberada", False)
+            if not liberada:
+                self._fase("programando", n)
+                r = self._chamar(lambda: self._programar(n, tarefa))
+                tarefa["resumo"], tarefa["pendencias"] = r.dados["resumo"], r.dados["pendencias"]
+                self._anotar_refs()
             self._desfazer_repositorios(tarefa)
             self._separar_mudancas()
-            alterados = [a for a in self._diff("--cached", "--name-only", "-z", self.p["topo"]).split("\0") if a]
+            alterados = [a for a in self._diff("--cached", "--name-only", "--no-renames", "-z", self.p["topo"]).split("\0") if a]
+            if liberada and not alterados:
+                continue  # a cópia foi refeita, e o trabalho se perdeu
             if not alterados and tarefa["pendencias"]:  # insistir só gastaria mais
                 avisos = "\n".join(f"- {p}" for p in tarefa["pendencias"])
                 raise _Pausa("falha", f"O programador não mudou nada na tarefa {n} ({tarefa['titulo']}) e avisou:\n{avisos}")
+            if self._barrar_segredos(n, tarefa, alterados):
+                continue
             self._fase("testando", n)
             codigo, saida = self._testar()
             if codigo:
@@ -392,6 +430,7 @@ class _Construcao:
 
     def _programar(self, n, tarefa):
         tarefa["rodada"] += 1
+        tarefa.pop("barrados", None)
         self.p.setdefault("refs_antes", self._refs())  # já existe se a rodada anterior foi interrompida
         self.salvar()
         lista = "\n".join(f"{i}. {t['titulo']}" + (" (pronta)" if t["situacao"] == "pronta" else " (esta)" if t is tarefa else "")
@@ -475,6 +514,34 @@ class _Construcao:
         self.git("read-tree", self.p["topo"])
         self.git("add", "--all", "--", ".", *fora)
 
+    def _novos_sensiveis(self, antes, depois, arquivos):
+        """[(arquivo, achados)] que não existiam antes em nenhum dos arquivos alterados. Para `depois`, ":0" é o índice."""
+        def ler(versao, arquivo):
+            dados = self.git("cat-file", "blob", f"{versao}:{arquivo}", ok=False, bruto=True)
+            aberto = sensiveis.abrir(dados) if dados else None
+            return sensiveis.achar(aberto[0]) if aberto else []
+        novos = [(a, x) for a, x in ((a, ler(depois, a)) for a in arquivos) if x]
+        if not novos:
+            return []
+        velhos = {(x.tipo, x.valor) for a in arquivos for x in ler(antes, a)}
+        novos = [(a, [x for x in lista if (x.tipo, x.valor) not in velhos]) for a, lista in novos]
+        return [(a, lista) for a, lista in novos if lista]
+
+    def _barrar_segredos(self, n, tarefa, alterados):
+        """Um segredo no commit fica no histórico para sempre: a tarefa volta antes de gastar com testes e revisão."""
+        aceitos = self.p.get("aceitos", [])
+        achados = [(a, [x for x in lista if x.grupo == "segredo" and _marca(x) not in aceitos])
+                   for a, lista in self._novos_sensiveis(self.p["topo"], ":0", alterados)]
+        linhas = [linha for a, lista in achados for linha in sensiveis.descrever(a, lista)]
+        if not linhas:
+            return False
+        tarefa["barrados"] = [{"marca": m} for m in dict.fromkeys(_marca(x) for _, lista in achados for x in lista)]
+        self._devolver(n, tarefa, "o código tem dados sensíveis",
+                       "O código novo tem o que parece ser um segredo, e ele não pode ir para o repositório:\n"
+                       + "\n".join(f"- {linha}" for linha in linhas)
+                       + "\nLeia o valor de uma variável de ambiente ou, em teste, use um que não pareça real. Não o copie para outro lugar.")
+        return True
+
     def _devolver(self, n, tarefa, motivo, critica):
         tarefa["critica"] = critica
         tarefa["voltas"] += 1
@@ -517,6 +584,11 @@ class _Construcao:
             extras += [a for a in t["alterados"] if a not in previstos]
         if extras:
             linhas += ["", "## Arquivos que não estavam no plano", "", *[f"- `{a}`" for a in dict.fromkeys(extras)]]
+        mudaram = [a for a in self._diff("--name-only", "--no-renames", "-z", self.p["base"], self.p["topo"]).split("\0") if a]
+        sensivel = [x for a, lista in self._novos_sensiveis(self.p["base"], self.p["topo"], mudaram) for x in sensiveis.descrever(a, lista)]
+        if sensivel:
+            linhas += ["", "## Dados sensíveis no código novo", "", "Confira se são fictícios antes de enviar a branch.", "",
+                       *[f"- {x}" for x in sensivel]]
         pendencias = list(dict.fromkeys(p for t in tarefas for p in t["pendencias"]))
         if pendencias:
             linhas += ["", "## Avisos do programador", "", *[f"- {p}" for p in pendencias]]
