@@ -13,6 +13,8 @@ O FDE trabalha junto do cliente: entende um pedido vago, desenha a solução, co
 - **Nada se perde.** Cada etapa fica gravada: feche o terminal e continue depois.
 - **Discreto no repositório do cliente.** Por padrão, a instalação não aparece no `git status`.
 
+**Primeira vez aqui?** O [guia prático em PDF](docs/guia-fdetools.pdf) ensina passo a passo, com exemplos e exercícios, em 12 páginas.
+
 ## Sumário
 
 - [Início rápido](#início-rápido)
