@@ -1,6 +1,6 @@
 # Board: ver os agentes trabalhando
 
-Situação: aguardando aprovação. Substitui, só para este caso, o "servidor, interface gráfica" que o desenho do motor deixou fora de escopo.
+Situação: aprovado. Substitui, só para este caso, o "servidor, interface gráfica" que o desenho do motor deixou fora de escopo.
 
 ## Intenção
 
