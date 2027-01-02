@@ -1,407 +1,436 @@
 # fdetools
 
-[![Licença MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-blue)](LICENSE)
+**English** · [Português](README.pt-BR.md)
+
+[![MIT license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 ![Node 20+](https://img.shields.io/badge/node-20%2B-339933)
 ![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-3776AB)
 
-**Equipes de agentes para o dia a dia de um Forward Deployed Engineer (FDE), dentro do seu projeto e do Claude Code.**
+**Teams of agents for the daily work of a Forward Deployed Engineer (FDE), inside your project and Claude Code.**
 
-O FDE trabalha junto do cliente: entende um pedido vago, desenha a solução, constrói, investiga o que quebrou e entrega para outra pessoa operar. O fdetools dá a cada uma dessas etapas uma equipe de agentes, a **squad**. Os agentes levantam, escrevem e revisam; as decisões continuam suas.
+An FDE works side by side with the client: understands a vague request, designs the solution, builds it, investigates what broke and hands it over for someone else to operate. fdetools gives each of these stages a team of agents, the **squad**. The agents gather, write and review; the decisions are still yours.
 
-- **Você decide.** A squad para nos pontos importantes e espera a sua aprovação.
-- **Todo trabalho é revisado.** Um agente produz e outro procura falhas antes de chegar a você.
-- **Nada se perde.** Cada etapa fica gravada: feche o terminal e continue depois.
-- **Discreto no repositório do cliente.** Por padrão, a instalação não aparece no `git status`.
+- **You decide.** The squad stops at the important points and waits for your approval.
+- **All work is reviewed.** One agent produces and another looks for flaws before it reaches you.
+- **Nothing is lost.** Every step is saved: close the terminal and continue later.
+- **Discreet in the client's repository.** By default, the installation does not show up in `git status`.
 
-**Primeira vez aqui?** O [guia prático em PDF](docs/guia-fdetools.pdf) ensina passo a passo, com exemplos e exercícios, em 13 páginas.
+**First time here?** The [practical guide in PDF](docs/fdetools-guide.pdf) teaches step by step, with examples and exercises, in 13 pages.
 
-## Sumário
+## Contents
 
-- [Início rápido](#início-rápido)
-- [Como funciona](#como-funciona)
+- [Quick start](#quick-start)
+- [How it works](#how-it-works)
 - [Squads](#squads)
-- [Delegar código](#delegar-código)
-- [Comandos do dia a dia](#comandos-do-dia-a-dia)
-- [Criar uma squad](#criar-uma-squad)
-- [Referência](#referência)
-- [Segurança e privacidade](#segurança-e-privacidade)
-- [Solução de problemas](#solução-de-problemas)
-- [Desenvolvimento](#desenvolvimento)
+- [Delegate code](#delegate-code)
+- [Everyday commands](#everyday-commands)
+- [Create a squad](#create-a-squad)
+- [Reference](#reference)
+- [Security and privacy](#security-and-privacy)
+- [Troubleshooting](#troubleshooting)
+- [Development](#development)
 
-## Início rápido
+## Quick start
 
-### 1. Confira os requisitos
+### 1. Check the requirements
 
-- macOS ou Linux (no Windows, use o WSL)
-- [Claude Code](https://claude.com/claude-code), já com login feito
-- Node 20 ou mais novo
-- Python 3.9 ou mais novo
+- macOS or Linux (on Windows, use WSL)
+- [Claude Code](https://claude.com/claude-code), already logged in
+- Node 20 or newer
+- Python 3.9 or newer
 
-A squad que escreve código tem [requisitos próprios](#requisitos).
+The squad that writes code has [its own requirements](#requirements).
 
-### 2. Instale no projeto
+### 2. Install it in the project
 
-Na raiz do projeto, com código ou ainda vazio:
+At the root of the project, with code or still empty:
 
 ```bash
 npx github:Senhordim/fdetools init
 ```
 
-### 3. Apresente o projeto
+Messages, skills and squads come in English or Portuguese, following your system's language. To choose, use `init --lang en` or `init --lang pt-BR`. The commands are always in English.
 
-Abra o Claude Code na mesma pasta:
+### 3. Introduce the project
+
+Open Claude Code in the same folder:
 
 ```bash
 claude
 ```
 
-Aceite a confiança na pasta, porque as travas de segurança dependem disso. Depois, digite:
+Accept the trust prompt for the folder, because the safety guards depend on it. Then type:
 
 ```text
-/fde-inicio
+/fde-start
 ```
 
-O Claude lê o que já existe, registra o contexto e mostra o que falta saber.
+Claude reads what is already there, records the context and shows what is still unknown.
 
-### 4. Rode a primeira squad
+### 4. Run the first squad
 
-Peça na conversa, com as suas palavras:
+Ask in the conversation, in your own words:
 
-> Roda a discovery para este pedido: o cliente quer "um painel para acompanhar as entregas".
+> Run discovery for this request: the client wants "a dashboard to track deliveries".
 
-O Claude informa o limite de custo, espera o seu ok e avisa quando houver algo para você decidir.
+Claude states the cost limit, waits for your ok and tells you when there is something to decide.
 
-## Como funciona
+## How it works
 
 ```mermaid
 flowchart LR
-    P([Seu pedido]) --> A[Agente produz]
-    A --> R{Revisor aprova?}
-    R -- não --> A
-    R -- sim --> C{Você aprova?}
-    C -- não, com o motivo --> A
-    C -- sim --> S([Próxima etapa<br/>ou documento final])
+    P([Your request]) --> A[Agent produces]
+    A --> R{Reviewer approves?}
+    R -- no --> A
+    R -- yes --> C{You approve?}
+    C -- no, with the reason --> A
+    C -- yes --> S([Next step<br/>or final document])
 ```
 
-| Termo | O que é |
+| Term | What it is |
 |---|---|
-| **Squad** | Um fluxo de trabalho em etapas, com agentes e pontos de decisão |
-| **Agente** | Uma chamada ao Claude Code com um papel definido, como investigador, redator ou revisor |
-| **Checkpoint** | O ponto em que a squad para e pede uma decisão sua |
-| **Execução** | Uma rodada da squad para um pedido, gravada em disco |
-| **Motor** | O programa que decide a ordem, chama os agentes, controla o custo e guarda o resultado |
-| **Registros** | A memória do projeto: contexto, ações, decisões, reuniões e documentos aprovados |
+| **Squad** | A workflow in steps, with agents and decision points |
+| **Agent** | A call to Claude Code with a defined role, such as investigator, writer or reviewer |
+| **Checkpoint** | The point where the squad stops and asks you for a decision |
+| **Run** | One pass of the squad for one request, saved to disk |
+| **Engine** | The program that decides the order, calls the agents, controls the cost and keeps the results |
+| **Records** | The project's memory: context, actions, decisions, meetings and approved documents |
 
-O motor roda em paralelo as etapas que não dependem umas das outras. Quando um revisor reprova, o trabalho volta com os motivos. Depois de duas correções sem aprovação, a decisão passa para você.
+The engine runs steps that do not depend on each other in parallel. When a reviewer rejects something, the work goes back with the reasons. After two fixes without approval, the decision is yours.
 
 ## Squads
 
-| Squad | Ponto de partida | Resultado | O que você decide | Limite padrão |
+| Squad | Starting point | Result | What you decide | Default limit |
 |---|---|---|---|---|
-| `discovery` | Pedido vago do cliente | Escopo e solução | Responder às lacunas, aprovar o escopo, escolher a alternativa, aprovar a solução | US$ 5 |
-| `incidente` | Sintoma e logs | Causa, relatório e mensagem ao cliente | Verificar a causa, aprovar o relatório | US$ 4 |
-| `construcao` | Tarefa de código | Branch testada e revisada | Aprovar o plano, receber a branch | US$ 10 |
-| `entrega` | Projeto pronto | Handoff para quem vai operar | Aprovar o handoff | US$ 4 |
+| `discovery` | Vague client request | Scope and solution | Answer the gaps, approve the scope, choose the option, approve the solution | US$ 5 |
+| `incident` | Symptom and logs | Cause, report and message to the client | Check the cause, approve the report | US$ 4 |
+| `build` | Coding task | Tested and reviewed branch | Approve the plan, receive the branch | US$ 10 |
+| `delivery` | Finished project | Handoff for whoever will operate it | Approve the handoff | US$ 4 |
 
-Os documentos aprovados vão para `.fdetools/registros/documentos/`.
+Approved documents go to `.fdetools/registros/documentos/`.
 
-### Exemplo no terminal
+### Example in the terminal
 
-Na conversa, o Claude cuida destes comandos. Você também pode usá-los direto:
+In the conversation, Claude takes care of these commands. You can also use them directly:
 
 ```bash
-# 1. Comece, com os logs em anexo
-.fdetools/fde squad rodar incidente "Pedidos sumiram na sexta à noite" --anexo app.log
+# 1. Start, with the logs attached
+.fdetools/fde squad run incident "Orders disappeared on Friday night" --attach app.log
 
-# 2. A squad para e indica o que ler. Responda à pergunta do checkpoint
-.fdetools/fde squad aprovar --resposta "Confirmei: a consulta trouxe 140 pedidos"
+# 2. The squad stops and says what to read. Answer the checkpoint's question
+.fdetools/fde squad approve --answer "Confirmed: the query returned 140 orders"
 
-# 3. Siga até a próxima decisão
-.fdetools/fde squad continuar
+# 3. Go on to the next decision
+.fdetools/fde squad continue
 
-# 4. Não gostou do relatório? Devolva com o motivo e continue
-.fdetools/fde squad rejeitar --motivo "Faltou o impacto financeiro"
-.fdetools/fde squad continuar
+# 4. Not happy with the report? Send it back with the reason and continue
+.fdetools/fde squad reject --reason "The financial impact is missing"
+.fdetools/fde squad continue
 ```
 
-`aprovar` e `rejeitar` só registram a decisão. Quem retoma o trabalho é `continuar`.
+`approve` and `reject` only record the decision. What resumes the work is `continue`.
 
-### Veja os agentes trabalhando
+### Watch the agents work
 
 ```bash
 .fdetools/fde board
 ```
 
-O board abre uma página no navegador e se atualiza sozinho. Ele mostra:
+The board opens a page in the browser and updates itself. It shows:
 
-- quem está trabalhando, quem espera e quem terminou, com tempo e custo;
-- na `construcao`, a tarefa atual e a fase: programando, testando ou revisando;
-- quando a squad parou, o motivo e o comando para seguir.
+- who is working, who is waiting and who is done, with time and cost;
+- in `build`, the current task and phase: coding, testing or reviewing;
+- when the squad has stopped, why, and the command to go on.
 
-Clique em um passo para ver o resumo e as pendências. O board só mostra: aprovar e devolver continuam na conversa ou no terminal. `Ctrl+C` encerra o board, e as squads continuam.
+Click a step to see its summary and open points. The board only shows: you still approve and send back in the conversation or in the terminal. `Ctrl+C` closes the board, and the squads keep running.
 
-### Quanto custa
+### How much it costs
 
-Uma execução de teste de cada squad, em projetos pequenos, em dezembro de 2026:
+One test run of each squad, in small projects, in December 2026:
 
-| Squad | Custo | Tempo dos agentes | Observação |
+| Squad | Cost | Agent time | Note |
 |---|---|---|---|
-| `discovery` | US$ 2,32 | 6 min | Um escopo refeito |
-| `incidente` | US$ 1,52 | 4 min | |
-| `construcao` | cerca de US$ 2,75 | 8 min | Três tarefas pequenas |
-| `entrega` | US$ 1,09 | 3 min | |
+| `discovery` | US$ 2.32 | 6 min | One scope redone |
+| `incident` | US$ 1.52 | 4 min | |
+| `build` | about US$ 2.75 | 8 min | Three small tasks |
+| `delivery` | US$ 1.09 | 3 min | |
 
-Projetos maiores custam mais. Mude o limite de uma execução com `--limite`. Ele é conferido entre chamadas de agentes, então a última pode ultrapassá-lo. Se você interromper a execução ou um agente passar do tempo (10 minutos; 30 para o programador), o gasto dele não entra na conta.
+Larger projects cost more. Change the limit of a run with `--limit`. It is checked between agent calls, so the last one may go over it. If you interrupt the run or an agent times out (10 minutes; 30 for the programmer), what it spent is not counted.
 
-## Delegar código
+## Delegate code
 
-A squad `construcao` recebe uma tarefa e devolve uma branch pronta. Diga o que fazer e como saber que ficou pronto:
-
-```bash
-.fdetools/fde squad rodar construcao "Exportar o relatório em CSV. Pronto quando abrir no Excel com acentos"
-```
-
-### O que acontece
-
-1. **Plano.** Os agentes leem o código e propõem as tarefas e os comandos de preparar e testar.
-2. **Sua aprovação.** Você confere as tarefas e os comandos exatos.
-3. **Construção.** Para cada tarefa, um agente programa com testes, o motor roda os testes, outro agente revisa e o motor faz o commit.
-4. **Revisão final.** Um agente confere a mudança inteira contra o pedido.
-5. **Entrega.** Você recebe a branch `fde/...` ou devolve com o que falta.
-
-O trabalho acontece em uma cópia separada, a partir do seu último commit. Seus arquivos e a sua branch não são tocados, e **nada é enviado**: push e PR dependem de você. Os commits saem em seu nome, sem assinatura e sem rodar os hooks do repositório.
-
-Se a construção parar, você pode mandar um recado ao programador:
+The `build` squad takes a task and returns a finished branch. Say what to do and how to know it is ready:
 
 ```bash
-.fdetools/fde squad continuar --orientacao "Use a função formatar_data que já existe"
+.fdetools/fde squad run build "Export the report as CSV. Done when it opens in Excel with accents"
 ```
 
-### Requisitos
+### What happens
 
-- Repositório git com pelo menos um commit
-- Plugin [superpowers](https://github.com/obra/superpowers), cujo método os agentes seguem:
+1. **Plan.** The agents read the code and propose the tasks and the commands to prepare and test.
+2. **Your approval.** You check the tasks and the exact commands.
+3. **Build.** For each task, one agent codes with tests, the engine runs the tests, another agent reviews and the engine commits.
+4. **Final review.** An agent checks the whole change against the request.
+5. **Delivery.** You receive the `fde/...` branch or send it back with what is missing.
+
+The work happens in a separate copy, starting from your last commit. Your files and your branch are not touched, and **nothing is pushed**: push and PR are up to you. Commits are in your name, unsigned and without running the repository's hooks.
+
+If the build stops, you can send the programmer a note:
+
+```bash
+.fdetools/fde squad continue --guidance "Use the existing format_date function"
+```
+
+### Requirements
+
+- A git repository with at least one commit
+- The [superpowers](https://github.com/obra/superpowers) plugin, whose method the agents follow:
 
   ```bash
   claude plugin install superpowers@claude-plugins-official
   ```
 
-- No Linux, `bubblewrap` e `socat`
+- On Linux, `bubblewrap` and `socat`
 
-### O que ainda não funciona
+### What does not work yet
 
-- Testes que dependem de rede, Docker ou banco externo
-- Submódulos: chegam vazios à cópia de trabalho
-- Dependências privadas baixadas por SSH ou com `.netrc`
+- Tests that depend on the network, Docker or an external database
+- Submodules: they arrive empty in the working copy
+- Private dependencies downloaded over SSH or with `.netrc`
 
-Maven, Gradle, pnpm e Bundler podem falhar se gravarem fora da pasta do projeto.
+Maven, Gradle, pnpm and Bundler may fail if they write outside the project folder.
 
-## Comandos do dia a dia
+## Everyday commands
 
-Para tarefas menores, use uma skill na conversa do Claude Code:
+For smaller tasks, use a skill in the Claude Code conversation:
 
-| Quando | Comando |
+| When | Command |
 |---|---|
-| Entrou um projeto | `/fde-inicio` |
-| Começo ou fim do dia | `/fde-dia` |
-| Antes ou depois de uma reunião | `/fde-reuniao` |
-| O cliente pediu algo vago ou novo | `/fde-escopo` |
-| Hora de desenhar como resolver | `/fde-solucao` |
-| Algo quebrou | `/fde-diagnostico` |
-| Precisa dar notícias | `/fde-atualizacao` |
-| Vai entregar ou sair de férias | `/fde-handoff` |
-| Rodar, acompanhar ou criar squads | `/fde-squad` |
+| A new project comes in | `/fde-start` |
+| Start or end of the day | `/fde-day` |
+| Before or after a meeting | `/fde-meeting` |
+| The client asked for something vague or new | `/fde-scope` |
+| Time to design how to solve it | `/fde-solution` |
+| Something broke | `/fde-diagnose` |
+| You need to give an update | `/fde-status-update` |
+| You are handing over or going on vacation | `/fde-handoff` |
+| Run, follow or create squads | `/fde-squad` |
 
-Para acompanhar as squads no navegador, rode `.fdetools/fde board` no terminal.
+To follow the squads in the browser, run `.fdetools/fde board` in the terminal.
 
-## Criar uma squad
+## Create a squad
 
-O caminho mais simples é pedir: "cria uma squad para preparar a reunião semanal". O Claude pergunta o que falta, escreve os arquivos e valida.
+The easiest way is to ask: "create a squad to prepare the weekly meeting". Claude asks what is missing, writes the files and validates them.
 
-Para fazer à mão, crie uma pasta em `.fdetools/squads/`:
+To do it by hand, create a folder in `.fdetools/squads/`:
 
 ```text
-.fdetools/squads/reuniao-semanal/
+.fdetools/squads/weekly-meeting/
 ├── squad.json
 └── passos/
-    ├── levantamento.md
-    ├── pauta.md
-    └── revisao.md
+    ├── research.md
+    ├── agenda.md
+    └── review.md
 ```
 
-O `squad.json` descreve o fluxo:
+`squad.json` describes the flow. The field names are in Portuguese:
 
 ```json
 {
-  "nome": "Reunião semanal",
-  "descricao": "Pauta da reunião semanal com o cliente",
-  "entrada": "Quando é a reunião e o que preocupa você?",
+  "nome": "Weekly meeting",
+  "descricao": "Agenda for the weekly meeting with the client",
+  "entrada": "When is the meeting, and what worries you?",
   "limite_usd": 2,
   "passos": [
-    {"id": "levantamento", "agente": "fde-investigador"},
-    {"id": "pauta", "agente": "fde-redator", "depende": ["levantamento"]},
-    {"id": "revisao", "agente": "fde-revisor", "depende": ["pauta"], "revisa": "pauta"},
-    {"id": "aprovar", "checkpoint": "Aprovar a pauta?", "depende": ["revisao"], "publica": {"pauta": "pauta.md"}}
+    {"id": "research", "agente": "fde-investigador"},
+    {"id": "agenda", "agente": "fde-redator", "depende": ["research"]},
+    {"id": "review", "agente": "fde-revisor", "depende": ["agenda"], "revisa": "agenda"},
+    {"id": "approve", "checkpoint": "Approve the agenda?", "depende": ["review"], "publica": {"agenda": "agenda.md"}}
   ]
 }
 ```
 
-Cada passo de agente tem um arquivo com a instrução: o que entregar, em que formato e, no revisor, o que faz reprovar. Checkpoints não precisam de arquivo. No fim, valide:
+| Field | Meaning |
+|---|---|
+| `nome`, `descricao` | Name and description |
+| `entrada` | The question asked to whoever runs the squad |
+| `limite_usd` | Cost limit, in dollars |
+| `passos` | Steps |
+| `agente` | The agent that does the step |
+| `depende` | Steps that must finish first |
+| `revisa` | The step this agent reviews |
+| `publica` | The approved document to copy to the records |
+
+Each agent step has a file with its instructions: what to deliver, in which format and, for a reviewer, what leads to a rejection. Checkpoints do not need a file. At the end, validate it:
 
 ```bash
-.fdetools/fde squad validar reuniao-semanal
+.fdetools/fde squad validate weekly-meeting
 ```
 
-Todos os campos estão na [skill `fde-squad`](pacote/claude/skills/fde-squad/SKILL.md#criar-uma-squad). As atualizações do fdetools não mexem nas squads que você criou.
+All the fields are in the [`fde-squad` skill](pacote/idiomas/en/claude/skills/fde-squad/SKILL.md#create-a-squad). Updates to fdetools do not touch the squads you created.
 
-## Referência
+## Reference
 
-### Instalação
+### Installation
 
-Todos começam com `npx github:Senhordim/fdetools`:
+They all start with `npx github:Senhordim/fdetools`:
 
-| Comando | O que faz |
+| Command | What it does |
 |---|---|
-| `init` | Instala só para você, fora do git |
-| `init --compartilhar` | Instala para versionar com a equipe. Registros e execuções continuam só na sua máquina |
-| `update` | Atualiza. O que você alterou é preservado, e a versão nova fica ao lado, com final `.novo` |
-| `remover` | Desinstala. Registros, execuções e squads próprias ficam |
+| `init` | Installs it just for you, outside git |
+| `init --shared` | Installs it to be versioned with the team. Records and runs stay on your machine only |
+| `init --lang en` | Installs it in English. With `pt-BR`, in Portuguese |
+| `update` | Updates it. What you changed is kept, and the new version goes next to it, ending in `.novo` ("new"). Accepts `--lang` to switch languages |
+| `remove` | Uninstalls it. Records, runs and your own squads stay |
 
-### Squads no terminal
+### Names up to version 0.2.0
 
-Todos começam com `.fdetools/fde squad`:
+The commands used to be in Portuguese. In the terminal, the old ones still work, such as `squad rodar` and `--anexo`. When you run `update`, skills and squads get their new names: `/fde-dia` becomes `/fde-day` and the `incidente` squad becomes `incident`. Open runs continue.
 
-| Comando | O que faz |
+An existing installation stays in Portuguese. To switch it, run `update --lang en`. Your records are not translated.
+
+### Squads in the terminal
+
+They all start with `.fdetools/fde squad`:
+
+| Command | What it does |
 |---|---|
-| `lista` | Mostra as squads disponíveis |
-| `rodar <squad> "pedido"` | Começa uma execução. Aceita `--anexo` e `--limite` |
-| `status` | Mostra as etapas, o custo e a próxima decisão |
-| `aprovar` | Aprova o que está em espera. Aceita `--resposta` e `--anexo` |
-| `rejeitar --motivo "..."` | Devolve o trabalho para correção |
-| `continuar` | Segue de onde parou. Aceita `--limite` e `--orientacao` |
-| `cancelar` | Encerra a execução e mantém os arquivos |
-| `validar <squad>` | Confere a definição de uma squad |
+| `list` | Shows the available squads |
+| `run <squad> "request"` | Starts a run. Accepts `--attach` and `--limit` |
+| `status` | Shows the steps, the cost and the next decision |
+| `approve` | Approves what is waiting. Accepts `--answer` and `--attach` |
+| `reject --reason "..."` | Sends the work back to be fixed |
+| `continue` | Picks up where it stopped. Accepts `--limit` and `--guidance` |
+| `cancel` | Ends the run and keeps the files |
+| `validate <squad>` | Checks a squad definition |
 
-`rodar`, `aprovar`, `rejeitar` e `continuar` também aceitam `--mascarar` ou `--aceitar-sensiveis`, para quando houver [dados sensíveis](#dados-sensíveis).
+`run`, `approve`, `reject` and `continue` also accept `--mask` or `--accept-sensitive`, for when there is [sensitive data](#sensitive-data).
 
-Com mais de uma execução aberta, informe o id mostrado ao começar: `.fdetools/fde squad status <id>`.
+With more than one open run, give the id shown when it started: `.fdetools/fde squad status <id>`.
 
-O board é um comando à parte: `.fdetools/fde board`. Aceita `--porta N` e `--sem-abrir`, que só mostra o endereço.
+The board is a separate command: `.fdetools/fde board`. It accepts `--port N` and `--no-open`, which only prints the address.
 
-### Ações e decisões
+### Actions and decisions
 
 ```bash
-.fdetools/fde resumo   # ações por prazo e acessos pendentes
-.fdetools/fde acao add "Enviar o contrato" --dono Ana --prazo 2027-01-15
-.fdetools/fde acao feita A-001
-.fdetools/fde decisao "Usar a API existente" --motivo "Evita um serviço novo" --quem "Ana"
+.fdetools/fde summary   # actions by due date and pending access
+.fdetools/fde action add "Send the contract" --owner Ana --due 2027-01-15
+.fdetools/fde action done A-001
+.fdetools/fde decision "Use the existing API" --reason "Avoids a new service" --by "Ana"
 ```
 
-O resumo também cobra os acessos que você ainda espera do cliente. Eles vêm da tabela de sistemas em `.fdetools/registros/projeto.md`, que o `/fde-inicio` ajuda a preencher:
+The summary also follows up on the access you are still waiting for from the client. It comes from the table of systems in `.fdetools/registros/projeto.md`, which `/fde-start` helps you fill in:
 
-| Sistema | Para que serve | Dono | Acesso | Desde | Dados pessoais |
+| System | What it is for | Owner | Access | Since | Personal data |
 |---|---|---|---|---|---|
-| API de pedidos | Situação das entregas | Ana | pendente | 2027-01-05 | sim |
+| Orders API | Delivery status | Ana | pending | 2027-01-05 | yes |
 
-`Acesso` pode ser `aprovado`, `pendente`, `negado` ou `a confirmar`.
+`Access` can be `approved`, `pending`, `denied` or `to be confirmed`.
 
-### Onde fica cada coisa
+### Where everything is
+
+Folder and file names are in Portuguese in every installation:
 
 ```text
 .fdetools/
-├── registros/     contexto, ações, decisões, reuniões e documentos aprovados
-├── execucoes/     tudo o que cada squad produziu
-├── squads/        squads prontas e as suas
-├── arvores/       cópias de trabalho das construções em curso
-└── motor/         o programa que executa as squads
+├── registros/     records: context, actions, decisions, meetings and approved documents
+├── execucoes/     runs: everything each squad produced
+├── squads/        ready-made squads and your own
+├── arvores/       working copies of the builds in progress
+└── motor/         engine: the program that runs the squads
 .claude/
-├── skills/fde-*   comandos da conversa
-└── agents/fde-*   papéis dos agentes
+├── skills/fde-*   conversation commands
+└── agents/fde-*   the agents' roles
 ```
 
-## Segurança e privacidade
+The agents' names are also in Portuguese: `fde-investigador` (investigator), `fde-redator` (writer), `fde-arquiteto` (architect), `fde-diagnosticador` (diagnostician), `fde-cetico` (skeptic), `fde-revisor` (reviewer) and `fde-programador` (programmer).
 
-### Seus dados
+## Security and privacy
 
-- O que os agentes leem é enviado ao modelo. **Confirme que o contrato do cliente permite.**
-- Registros e execuções ficam só na sua máquina e **sem backup**. O comando `git clean -fdx` apaga tudo.
-- O board só responde na sua máquina, em `127.0.0.1`, e não carrega nada da internet.
-- Não coloque senhas nem tokens nos pedidos, anexos ou registros.
+### Your data
 
-### Dados sensíveis
+- What the agents read is sent to the model. **Make sure the client's contract allows it.**
+- Records and runs stay on your machine only, with **no backup**. The command `git clean -fdx` deletes everything.
+- The board only answers on your machine, at `127.0.0.1`, and loads nothing from the internet.
+- Do not put passwords or tokens in requests, attachments or records.
 
-Antes de enviar um pedido, uma resposta ou um anexo, o motor procura chaves de serviços conhecidos, chaves privadas, senhas em URL, CPF e cartão. Se achar, para e mostra o tipo e a linha, nunca o valor:
+### Sensitive data
+
+Before sending a request, an answer or an attachment, the engine looks for keys of known services, private keys, passwords in URLs, CPF (the Brazilian ID number) and card numbers. If it finds any, it stops and shows the type and the line, never the value:
 
 ```text
-Erro: há dados sensíveis, e nada foi enviado.
-  app.log, linha 12: chave da AWS
-  app.log, linhas 12, 40 e mais 31: CPF
+Error: there is sensitive data, and nothing was sent.
+  app.log, line 12: AWS key
+  app.log, lines 12, 40 and 31 more: CPF (Brazilian ID number)
 ```
 
-| Para seguir | O que acontece |
+| To go on | What happens |
 |---|---|
-| `--mascarar` | Troca os valores, e também os e-mails, por marcadores como `[CPF-1]`. O mesmo cliente mantém o mesmo marcador naquele comando. O arquivo original não muda |
-| `--aceitar-sensiveis` | Envia como está. Na conversa, o Claude precisa da sua confirmação |
+| `--mask` | Replaces the values, and also emails, with markers such as `[CPF-1]` or `[KEY-1]`. The same customer keeps the same marker in that command. The original file does not change |
+| `--accept-sensitive` | Sends it as it is. In the conversation, Claude needs your confirmation |
 
-Na `construcao`, uma chave no código novo devolve a tarefa antes do commit. CPF e cartão só geram um aviso no relatório, porque testes costumam usar números fictícios. O relatório também lista os arquivos que não são texto. Se um documento à espera da sua aprovação tiver algum desses dados, a squad avisa.
+In `build`, a key in the new code sends the task back before the commit. CPF and card numbers only produce a warning in the report, because tests often use made-up ones. The report also lists the files that are not text. If a document waiting for your approval has any of this data, the squad warns you.
 
-**O detector reduz enganos, mas não garante que um texto está limpo.** Ele não confere:
+**The detector reduces mistakes, but it does not guarantee that a text is clean.** It does not check:
 
-- o que você cola direto na conversa, que já foi enviado ao modelo;
-- os arquivos do projeto que os agentes leem;
-- PDF, planilha, imagem e arquivo compactado, que passam com um aviso;
-- nomes, endereços, telefones, senhas soltas ou de servidor local, e CPF ou cartão sem pontuação e sem a palavra "cpf" ou "cartão" por perto.
+- what you paste directly into the conversation, which has already been sent to the model;
+- the project files the agents read;
+- PDFs, spreadsheets, images and compressed files, which go through with a warning;
+- names, addresses, phone numbers, loose or local-server passwords, ID numbers from other countries, and CPF or card numbers without punctuation and without the word "cpf" or "card" nearby.
 
-### O que os agentes podem fazer
+### What the agents can do
 
-| Quem | Permissões |
+| Who | Permissions |
 |---|---|
-| Agentes das squads | Só leem arquivos. Não executam comandos nem acessam a internet |
-| Programador da `construcao` | Edita e executa comandos em uma cópia isolada, sem rede e sem as credenciais conhecidas |
-| Claude na conversa | Segue as permissões do Claude Code, com uma trava que pede confirmação antes de push, deploy, escrita em banco e envio por MCP |
+| Squad agents | Only read files. They do not run commands or access the internet |
+| The `build` programmer | Edits and runs commands in an isolated copy, without network and without the known credentials |
+| Claude in the conversation | Follows Claude Code's permissions, with a guard that asks for confirmation before a push, a deploy, a database write or sending data through MCP |
 
-O isolamento da `construcao` esconde os arquivos `.env`, as chaves SSH, as credenciais de nuvem e as variáveis de ambiente com cara de segredo. A escrita fica restrita à cópia e a pastas temporárias.
+The isolation in `build` hides `.env` files, SSH keys, cloud credentials and environment variables that look like secrets. Writing is limited to the copy and to temporary folders.
 
-**Leia o comando de preparar antes de aprovar o plano.** Ele instala as dependências e, por isso, usa a rede e pode ler `~/.npmrc` e `~/.pypirc`.
+**Read the prepare command before you approve the plan.** It installs the dependencies and, for that, uses the network and can read `~/.npmrc` and `~/.pypirc`.
 
-A trava da conversa também impede que o Claude altere as execuções e pede a sua confirmação para aprovar uma etapa. **Ela evita enganos; não é um sandbox.**
+The conversation guard also keeps Claude from changing the runs and asks for your confirmation to approve a step. **It prevents mistakes; it is not a sandbox.**
 
-## Solução de problemas
+## Troubleshooting
 
-| Situação | O que fazer |
+| Situation | What to do |
 |---|---|
-| O terminal fechou no meio | `.fdetools/fde squad continuar`. O que terminou está salvo |
-| A squad parou pelo limite de custo | `.fdetools/fde squad continuar --limite 15`, com o novo total |
-| "Os testes já falham antes de qualquer mudança" | Eles rodam sem rede e sem credenciais. Se dependem disso, comece de novo e diga no pedido quais testes rodar. Se é defeito, corrija antes ou use `--orientacao` para que o conserto seja a primeira tarefa |
-| "O isolamento de comandos não funciona aqui" | O sistema recusou o isolamento, o que é comum dentro de contêineres. Rode direto na máquina |
-| "Há dados sensíveis, e nada foi enviado" | Repita com `--mascarar` ou retire os dados. Veja [Dados sensíveis](#dados-sensíveis) |
-| A construção não viu uma mudança sua | Ela parte do último commit. Faça o commit e comece de novo |
-| Apareceram arquivos `.novo` depois de atualizar | Você tinha alterado os originais. Compare, junte o que quiser e apague os `.novo` |
+| The terminal closed halfway | `.fdetools/fde squad continue`. Everything that finished is saved |
+| The squad stopped at the cost limit | `.fdetools/fde squad continue --limit 15`, with the new total |
+| "The tests already fail before any change" | They run without network and without credentials. If they depend on those, start again and say in the request which tests to run. If it is a defect, fix it first or use `--guidance` to make the fix the first task |
+| "Command isolation does not work here" | The system refused the isolation, which is common inside containers. Run it directly on the machine |
+| "There is sensitive data, and nothing was sent" | Repeat with `--mask` or remove the data. See [Sensitive data](#sensitive-data) |
+| The build did not see a change of yours | It starts from the last commit. Commit and start again |
+| `.novo` files appeared after an update | You had changed the originals. Compare them, merge what you want and delete the `.novo` files |
 
-Não resolveu? [Abra uma issue](https://github.com/Senhordim/fdetools/issues), sem dados do cliente.
+Still stuck? [Open an issue](https://github.com/Senhordim/fdetools/issues), without client data.
 
-## Desenvolvimento
+## Development
 
 ```bash
 git clone https://github.com/Senhordim/fdetools.git
 cd fdetools
-tests/rodar.sh                          # todas as suítes
-PYTHON=/usr/bin/python3 tests/rodar.sh  # com outro Python
+tests/rodar.sh                          # all the suites
+PYTHON=/usr/bin/python3 tests/rodar.sh  # with another Python
 ```
 
-| Pasta | Conteúdo |
+| Folder | Content |
 |---|---|
-| `instalador/` | O que o `npx` executa, em Node |
-| `pacote/` | O que é copiado para o projeto |
-| `pacote/fdetools/motor/` | O motor, em Python e sem dependências |
-| `docs/` | Desenhos e planos das partes principais |
-| `docs/guia/` | A fonte do guia em PDF. Edite `guia.html` e rode `docs/guia/gerar.sh`, com o Chrome instalado |
-| `tests/` | Testes, com um substituto do Claude que não gera custo |
+| `instalador/` | What `npx` runs, in Node |
+| `pacote/` | What is copied into the project |
+| `pacote/idiomas/` | Skills, agents, squads, rules and templates in each language |
+| `pacote/fdetools/motor/` | The engine, in Python with no dependencies |
+| `docs/` | Designs and plans of the main parts |
+| `docs/guia/` | The source of the PDF guide. Edit `guia.pt-BR.html` and `guia.en.html` and run `docs/guia/gerar.sh`, with Chrome installed |
+| `tests/` | Tests, with a stand-in for Claude that costs nothing |
 
-## Créditos
+The code, its comments and the design documents are in Portuguese. Messages are written in Portuguese in the code, and their English versions are in `pacote/fdetools/motor/en.json` and `instalador/en.json`. The tests fail if one is missing. Issues and pull requests are welcome in either language.
 
-Inspirado no [opensquad](https://github.com/renatoasse/opensquad); nenhum código foi copiado. A squad `construcao` usa o método do [superpowers](https://github.com/obra/superpowers).
+## Credits
 
-## Licença
+Inspired by [opensquad](https://github.com/renatoasse/opensquad); no code was copied. The `build` squad uses the [superpowers](https://github.com/obra/superpowers) method.
+
+## License
 
 [MIT](LICENSE)

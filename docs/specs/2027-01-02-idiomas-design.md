@@ -48,3 +48,10 @@ O fdetools é de código aberto e quer servir a pessoas de qualquer país. Os co
 ## Fica em português
 
 Código, desenhos e planos em `docs/`, nomes de pastas e arquivos internos, campos do `squad.json` e nomes dos agentes. Mudar esses nomes quebraria projetos e squads que já existem. O README em inglês explica cada um.
+
+## O que mudou ao programar
+
+- A função de tradução do motor se chama `tr()`, e `en.json` tem duas partes: `motor` e `board`. O servidor do board põe na página só as traduções dela.
+- Se `en.json` faltar ou estiver quebrado, as mensagens saem em português em vez de dar erro. Um erro ali desligaria a trava da conversa.
+- O resumo do mascaramento conta por tipo (`CPF (2)`) em vez de montar a frase "2 de CPF", que não se traduz bem.
+- As fontes do guia são `guia.pt-BR.html` e `guia.en.html`. O PDF em português manteve o endereço, `docs/guia-fdetools.pdf`; o inglês é `docs/fdetools-guide.pdf`.

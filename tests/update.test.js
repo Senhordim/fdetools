@@ -27,7 +27,7 @@ test('update troca arquivo intacto', (t) => {
   const r = rodar(d, ['update']);
   assert.equal(r.codigo, 0, r.texto);
   assert.equal(ler(d, DIA), atual);
-  assert.equal(lerJson(d, MANIFESTO).versao, '0.2.0');
+  assert.equal(lerJson(d, MANIFESTO).versao, '0.3.0');
   assert.ok(!existe(d, DIA + '.novo'));
 });
 

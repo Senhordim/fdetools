@@ -37,7 +37,7 @@ svg text{font-family:"Helvetica Neue",Helvetica,Arial,sans-serif}
 <h3 style="margin-top:0">O que você vai aprender</h3>
 <ol>
 <li><a href="#c1">A ideia em um minuto</a></li><li><a href="#c2">Preparar um projeto</a></li><li><a href="#c3">Rodar a primeira squad</a></li><li><a href="#c4">Decidir bem nas paradas</a></li><li><a href="#c5">Ver os agentes trabalhando</a></li><li><a href="#c6">Escolher entre squad e skill</a></li><li><a href="#c7">Delegar código</a></li><li><a href="#c8">Usar no dia a dia</a></li><li><a href="#c9">Criar a sua squad</a></li><li><a href="#c10">Cuidar dos dados e do custo</a></li><li><a href="#c11">Resolver problemas</a></li><li><a href="#c12">Folha de consulta</a></li></ol>
-<p class="pe">Para quem trabalha como Forward Deployed Engineer (FDE) e já usa o terminal. Baseado no fdetools 0.2.0 com o board, o detector de dados sensíveis e o mapa de acessos, janeiro de 2027.<br>Os projetos, nomes e números dos exemplos são fictícios. O código fica em github.com/Senhordim/fdetools.</p></div>
+<p class="pe">Para quem trabalha como Forward Deployed Engineer (FDE) e já usa o terminal. Baseado no fdetools 0.3.0, janeiro de 2027.<br>Os projetos, nomes e números dos exemplos são fictícios. O código fica em github.com/Senhordim/fdetools.</p></div>
 
 <section id="c1"><h2>1. A ideia em um minuto</h2>
 <p>O cliente pede algo vago, um sistema quebra, um projeto precisa mudar de mãos. Cada situação dessas exige as mesmas etapas: levantar, escrever, revisar e decidir. O fdetools entrega as três primeiras a uma equipe de agentes, a <b>squad</b>. Decidir continua com você.</p>
@@ -66,14 +66,14 @@ svg text{font-family:"Helvetica Neue",Helvetica,Arial,sans-serif}
 <p>Serve para um projeto existente ou uma pasta vazia.</p>
 <pre><code>cd meu-projeto
 npx github:Senhordim/fdetools init</code></pre>
-<p>Por padrão, a instalação é só sua e não aparece no <code>git status</code>. Para versionar com a equipe, use <code>init --compartilhar</code>; registros e execuções continuam só na sua máquina.</p>
+<p>Por padrão, a instalação é só sua e não aparece no <code>git status</code>. Para versionar com a equipe, use <code>init --shared</code>; registros e execuções continuam só na sua máquina. O idioma segue o do sistema; para escolher, use <code>--lang pt-BR</code> ou <code>--lang en</code>.</p>
 <h3>Passo 3. Abra o Claude Code na mesma pasta</h3>
 <p>Rode <code>claude</code>. Ele pergunta se você confia na pasta. Aceite se o projeto for de confiança: as travas de segurança do fdetools dependem disso.</p>
 <h3>Passo 4. Apresente o projeto</h3>
-<div class="fala"><b>Você digita na conversa</b>/fde-inicio</div>
+<div class="fala"><b>Você digita na conversa</b>/fde-start</div>
 <p>O Claude lê o que já existe e pergunta o que o código não mostra: o problema, o cliente, as pessoas, os prazos e os acessos que você já pediu. Conte do seu jeito ou cole um e-mail. Ele propõe um resumo, e você confirma antes de gravar.</p>
 <div class="nota"><b>Não pule este passo.</b> As squads leem esse contexto. Quanto melhor ele for, menos perguntas repetidas e menos suposições.</div>
-<div class="pratique"><h3>Pratique</h3><ul><li>Instale em um projeto de teste.</li><li>Rode <code>/fde-inicio</code> e abra <code>.fdetools/registros/projeto.md</code>.</li><li>Corrija uma informação que tenha ficado "a confirmar".</li></ul></div></section>
+<div class="pratique"><h3>Pratique</h3><ul><li>Instale em um projeto de teste.</li><li>Rode <code>/fde-start</code> e abra <code>.fdetools/registros/projeto.md</code>.</li><li>Corrija uma informação que tenha ficado "a confirmar".</li></ul></div></section>
 
 <section id="c3"><h2>3. Rodar a primeira squad</h2><p class="objetivo">Ao final, você terá levado um pedido vago até um escopo aprovado.</p>
 <p>Vamos usar a <code>discovery</code>. O pedido do cliente é "quero um painel para acompanhar as entregas".</p>
@@ -98,10 +98,10 @@ npx github:Senhordim/fdetools init</code></pre>
 <p>A mesma squad propõe alternativas, espera a sua escolha e desenha a solução. São quatro decisões suas ao todo: lacunas, escopo, alternativa e solução.</p>
 <h3>O mesmo caminho, direto no terminal</h3>
 <p>Na conversa, o Claude cuida destes comandos. Conhecê-los ajuda a entender o que acontece:</p>
-<pre><code>.fdetools/fde squad rodar discovery "O cliente quer um painel de entregas"
-.fdetools/fde squad aprovar --resposta "A equipe interna. Cerca de 40 ligações."
-.fdetools/fde squad continuar</code></pre>
-<div class="nota"><b>Aprovar não retoma o trabalho.</b> Quem faz a squad andar é <code>continuar</code>.</div></section>
+<pre><code>.fdetools/fde squad run discovery "O cliente quer um painel de entregas"
+.fdetools/fde squad approve --answer "A equipe interna. Cerca de 40 ligações."
+.fdetools/fde squad continue</code></pre>
+<div class="nota"><b>Aprovar não retoma o trabalho.</b> Quem faz a squad andar é <code>continue</code>.</div></section>
 
 <section id="c4"><h2>4. Decidir bem nas paradas</h2><p class="objetivo">A qualidade do resultado depende mais das suas decisões do que do pedido inicial.</p>
 <h3>Antes de aprovar, três perguntas</h3>
@@ -112,10 +112,10 @@ npx github:Senhordim/fdetools init</code></pre>
 <tr><td>"Não gostei."</td><td>"A meta precisa de data. Use 30 de abril."</td></tr>
 <tr><td>"Está muito longo."</td><td>"O patrocinador lê em um minuto. Deixe problema, meta e primeira entrega em uma página."</td></tr>
 <tr><td>"Faltou coisa no relatório."</td><td>"Faltou o impacto financeiro: foram 140 pedidos, e o financeiro tem o valor."</td></tr></table>
-<pre><code>.fdetools/fde squad rejeitar --motivo "A meta precisa de data. Use 30 de abril."
-.fdetools/fde squad continuar</code></pre>
+<pre><code>.fdetools/fde squad reject --reason "A meta precisa de data. Use 30 de abril."
+.fdetools/fde squad continue</code></pre>
 <h3>Você também pode editar</h3>
-<p>Para um ajuste pequeno, edite o documento indicado e aprove. Vale a versão editada, e o motor avisa que ela mudou depois da revisão. A exceção é o plano da <code>construcao</code>: ele só muda com <code>rejeitar</code>.</p>
+<p>Para um ajuste pequeno, edite o documento indicado e aprove. Vale a versão editada, e o motor avisa que ela mudou depois da revisão. A exceção é o plano da <code>build</code>: ele só muda com <code>reject</code>.</p>
 <h3>Quando o revisor não se convence</h3>
 <p>Um trabalho reprovado volta ao agente com os motivos, até duas vezes. Se ainda assim não passar, a squad para e pergunta a você. Aprovar significa aceitar com a ressalva; rejeitar pede mais uma rodada, agora com a sua orientação.</p>
 <div class="pratique"><h3>Pratique</h3><ul><li>Devolva um escopo de propósito, com um motivo específico.</li><li>Compare <code>v1.md</code> e <code>v2.md</code> na pasta da execução, em <code>.fdetools/execucoes/</code>.</li></ul></div></section>
@@ -123,28 +123,28 @@ npx github:Senhordim/fdetools init</code></pre>
 <section id="c5"><h2>5. Ver os agentes trabalhando</h2><p class="objetivo">O board mostra, no navegador, quem trabalha, quem espera e quando é a sua vez.</p>
 <pre><code>.fdetools/fde board</code></pre>
 <p>A página abre sozinha e se atualiza a cada segundo. Deixe-a aberta ao lado da conversa.</p>
-<figure><img src="construcao.png" alt="Board com a squad construcao: o programador trabalha na terceira de quatro tarefas"><figcaption>Uma construção em andamento: duas tarefas prontas, e o programador na terceira. Dados de exemplo.</figcaption></figure>
+<figure><img src="construcao.png" alt="Board com a squad build: o programador trabalha na terceira de quatro tarefas"><figcaption>Uma construção em andamento: duas tarefas prontas, e o programador na terceira. Dados de exemplo.</figcaption></figure>
 <figure><img src="decisao.png" alt="Board com a squad discovery parada, esperando a aprovação do escopo"><figcaption>A squad parou e espera a sua decisão. O aviso traz os comandos prontos. Dados de exemplo.</figcaption></figure>
 <h3>Como ler</h3>
-<ul><li><b>Uma coluna com dois cartões:</b> os dois agentes trabalham ao mesmo tempo.</li><li><b>Clique em um cartão</b> para ver resumo, pendências e o caminho do documento.</li><li><b>"Interrompida":</b> o motor parou no meio. O que terminou está salvo; rode <code>continuar</code>.</li></ul>
+<ul><li><b>Uma coluna com dois cartões:</b> os dois agentes trabalham ao mesmo tempo.</li><li><b>Clique em um cartão</b> para ver resumo, pendências e o caminho do documento.</li><li><b>"Interrompida":</b> o motor parou no meio. O que terminou está salvo; rode <code>continue</code>.</li></ul>
 <p>O board só mostra: a decisão continua na conversa ou no terminal. <code>Ctrl+C</code> encerra o board, e as squads continuam. Se o comando não existir no seu projeto, atualize o fdetools com <code>update</code>.</p></section>
 
 <section id="c6"><h2>6. Escolher entre squad e skill</h2><p class="objetivo">Squad é para trabalho que merece revisão e paradas. Skill é para o resto, dentro da própria conversa.</p>
 <h3>As quatro squads</h3>
 <table><tr><th>Você tem</th><th>Use</th><th>Recebe</th><th>Limite padrão</th></tr>
 <tr><td>Um pedido vago do cliente</td><td><code>discovery</code></td><td>Escopo e solução</td><td>US$ 5</td></tr>
-<tr><td>Um sintoma e logs</td><td><code>incidente</code></td><td>Causa, relatório e mensagem ao cliente</td><td>US$ 4</td></tr>
-<tr><td>Uma tarefa de código</td><td><code>construcao</code></td><td>Branch testada e revisada</td><td>US$ 10</td></tr>
-<tr><td>Um projeto pronto para passar adiante</td><td><code>entrega</code></td><td>Handoff para quem vai operar</td><td>US$ 4</td></tr></table>
+<tr><td>Um sintoma e logs</td><td><code>incident</code></td><td>Causa, relatório e mensagem ao cliente</td><td>US$ 4</td></tr>
+<tr><td>Uma tarefa de código</td><td><code>build</code></td><td>Branch testada e revisada</td><td>US$ 10</td></tr>
+<tr><td>Um projeto pronto para passar adiante</td><td><code>delivery</code></td><td>Handoff para quem vai operar</td><td>US$ 4</td></tr></table>
 <h3>As skills</h3>
 <table><tr><th>Quando</th><th>Digite na conversa</th></tr>
-<tr><td>Entrou um projeto</td><td><code>/fde-inicio</code></td></tr><tr><td>Começo ou fim do dia</td><td><code>/fde-dia</code></td></tr><tr><td>Antes ou depois de uma reunião</td><td><code>/fde-reuniao</code></td></tr><tr><td>Pedido novo, mas pequeno</td><td><code>/fde-escopo</code></td></tr><tr><td>Desenhar como resolver</td><td><code>/fde-solucao</code></td></tr><tr><td>Algo quebrou, e você quer investigar junto</td><td><code>/fde-diagnostico</code></td></tr><tr><td>Dar notícias ao cliente ou à liderança</td><td><code>/fde-atualizacao</code></td></tr><tr><td>Férias ou troca de responsável</td><td><code>/fde-handoff</code></td></tr><tr><td>Rodar, acompanhar ou criar squads</td><td><code>/fde-squad</code></td></tr></table>
+<tr><td>Entrou um projeto</td><td><code>/fde-start</code></td></tr><tr><td>Começo ou fim do dia</td><td><code>/fde-day</code></td></tr><tr><td>Antes ou depois de uma reunião</td><td><code>/fde-meeting</code></td></tr><tr><td>Pedido novo, mas pequeno</td><td><code>/fde-scope</code></td></tr><tr><td>Desenhar como resolver</td><td><code>/fde-solution</code></td></tr><tr><td>Algo quebrou, e você quer investigar junto</td><td><code>/fde-diagnose</code></td></tr><tr><td>Dar notícias ao cliente ou à liderança</td><td><code>/fde-status-update</code></td></tr><tr><td>Férias ou troca de responsável</td><td><code>/fde-handoff</code></td></tr><tr><td>Rodar, acompanhar ou criar squads</td><td><code>/fde-squad</code></td></tr></table>
 <div class="nota"><b>Na dúvida, comece pela skill.</b> Ela é mais rápida e mais barata. Se o assunto crescer, passe para a squad: ela lê os mesmos registros.</div>
 <h3>Exemplo: um incidente, com os logs em anexo</h3>
-<pre><code>.fdetools/fde squad rodar incidente "Pedidos sumiram na sexta à noite" --anexo app.log</code></pre>
+<pre><code>.fdetools/fde squad run incident "Pedidos sumiram na sexta à noite" --attach app.log</code></pre>
 <p>A squad propõe a causa e uma verificação. Você a faz e conta o resultado. Sem confirmação, o relatório trata a causa como hipótese. A mensagem ao cliente sai como rascunho: nada é enviado.</p></section>
 
-<section id="c7"><h2>7. Delegar código</h2><p class="objetivo">A squad <code>construcao</code> recebe uma tarefa e devolve uma branch pronta para você conferir.</p>
+<section id="c7"><h2>7. Delegar código</h2><p class="objetivo">A squad <code>build</code> recebe uma tarefa e devolve uma branch pronta para você conferir.</p>
 <h3>Antes da primeira vez</h3>
 <ul><li>O projeto precisa ser um repositório git com pelo menos um commit.</li><li>Instale o plugin superpowers, cujo método os agentes seguem:</li></ul>
 <pre><code>claude plugin install superpowers@claude-plugins-official</code></pre>
@@ -158,23 +158,23 @@ npx github:Senhordim/fdetools init</code></pre>
 <h3>O que é seu continua seu</h3>
 <p>O trabalho acontece em uma cópia separada, a partir do seu <b>último commit</b>. Faça commit do que a squad precisa ver. Seus arquivos e a sua branch não são tocados, e nada é enviado: push e PR dependem de você.</p>
 <h3>Parou no meio? Mande um recado</h3>
-<pre><code>.fdetools/fde squad continuar --orientacao "Use a função formatar_data que já existe"</code></pre>
+<pre><code>.fdetools/fde squad continue --guidance "Use a função formatar_data que já existe"</code></pre>
 <h3>Quando ainda não usar</h3>
 <p>Testes que dependem de rede, Docker ou banco externo não funcionam. Submódulos chegam vazios, e dependências privadas por SSH não são baixadas. Nesses casos, programe na conversa.</p></section>
 
 <section id="c8"><h2>8. Usar no dia a dia</h2><p class="objetivo">Uma rotina simples para manter o projeto sob controle.</p>
 <table><tr><th style="width:20%">Momento</th><th style="width:28%">O que fazer</th><th>O que você ganha</th></tr>
-<tr><td><b>Manhã</b></td><td><code>/fde-dia</code></td><td>Uma prioridade, até três itens seguintes e quem cobrar, com a mensagem pronta</td></tr>
-<tr><td><b>Antes da reunião</b></td><td><code>/fde-reuniao</code></td><td>Meia página: o que precisa sair decidido e as perguntas em ordem</td></tr>
-<tr><td><b>Depois da reunião</b></td><td><code>/fde-reuniao</code> e cole a transcrição</td><td>Decisões, ações com dono e prazo, riscos e rascunho de recapitulação</td></tr>
+<tr><td><b>Manhã</b></td><td><code>/fde-day</code></td><td>Uma prioridade, até três itens seguintes e quem cobrar, com a mensagem pronta</td></tr>
+<tr><td><b>Antes da reunião</b></td><td><code>/fde-meeting</code></td><td>Meia página: o que precisa sair decidido e as perguntas em ordem</td></tr>
+<tr><td><b>Depois da reunião</b></td><td><code>/fde-meeting</code> e cole a transcrição</td><td>Decisões, ações com dono e prazo, riscos e rascunho de recapitulação</td></tr>
 <tr><td><b>Durante o trabalho</b></td><td>Uma squad em segundo plano</td><td>Você segue em outra coisa e volta quando houver decisão</td></tr>
-<tr><td><b>Sexta</b></td><td><code>/fde-atualizacao</code></td><td>Texto de até 200 palavras para o cliente</td></tr>
-<tr><td><b>Fim do dia</b></td><td><code>/fde-dia</code>, "fechar o dia"</td><td>Registros em dia e o primeiro passo de amanhã</td></tr></table>
+<tr><td><b>Sexta</b></td><td><code>/fde-status-update</code></td><td>Texto de até 200 palavras para o cliente</td></tr>
+<tr><td><b>Fim do dia</b></td><td><code>/fde-day</code>, "fechar o dia"</td><td>Registros em dia e o primeiro passo de amanhã</td></tr></table>
 <h3>Ações e decisões</h3>
 <p>O Claude registra por você, com o seu ok. No terminal também é rápido:</p>
-<pre><code>.fdetools/fde acao add "Confirmar o número de ligações" --dono Ana --prazo 2027-01-15
-.fdetools/fde decisao "Usar a API existente" --motivo "Evita um serviço novo" --quem Ana
-.fdetools/fde resumo</code></pre>
+<pre><code>.fdetools/fde action add "Confirmar o número de ligações" --owner Ana --due 2027-01-15
+.fdetools/fde decision "Usar a API existente" --reason "Evita um serviço novo" --by Ana
+.fdetools/fde summary</code></pre>
 <pre class="saida"><code>Hoje: 2027-01-02 | 1 ações abertas
 
 DEPOIS
@@ -182,12 +182,12 @@ DEPOIS
 
 ACESSOS PENDENTES
   API de pedidos  [Ana] há 5 dias</code></pre>
-<p>Para concluir: <code>.fdetools/fde acao feita A-001</code>. Registre sempre o <b>motivo</b> das decisões: em três meses alguém vai perguntar, e o handoff também usa esses registros.</p>
+<p>Para concluir: <code>.fdetools/fde action done A-001</code>. Registre sempre o <b>motivo</b> das decisões: em três meses alguém vai perguntar, e o handoff também usa esses registros.</p>
 <h3>Acessos que você espera do cliente</h3>
-<p>Em <code>.fdetools/registros/projeto.md</code>, uma tabela diz de quais sistemas o projeto depende. O <code style="white-space:nowrap">/fde-inicio</code> ajuda a preencher. Anote quem libera e desde quando você espera, nunca a senha.</p>
+<p>Em <code>.fdetools/registros/projeto.md</code>, uma tabela diz de quais sistemas o projeto depende. O <code style="white-space:nowrap">/fde-start</code> ajuda a preencher. Anote quem libera e desde quando você espera, nunca a senha.</p>
 <table><tr><th>Sistema</th><th>Para que serve</th><th>Dono</th><th>Acesso</th><th>Desde</th><th>Dados pessoais</th></tr>
 <tr><td>API de pedidos</td><td>Situação das entregas</td><td>Ana</td><td>pendente</td><td>2026-12-28</td><td>sim</td></tr></table>
-<p><code>Acesso</code> pode ser <code>aprovado</code>, <code>pendente</code>, <code>negado</code> ou <code>a confirmar</code>. O <code>resumo</code> lista os pendentes, e o <code>/fde-dia</code> já traz a mensagem de cobrança.</p></section>
+<p><code>Acesso</code> pode ser <code>aprovado</code>, <code>pendente</code>, <code>negado</code> ou <code>a confirmar</code>. O <code>summary</code> lista os pendentes, e o <code>/fde-day</code> já traz a mensagem de cobrança.</p></section>
 
 <section id="c9"><h2>9. Criar a sua squad</h2><p class="objetivo">Vale a pena quando você repete o mesmo trabalho e sempre quer revisão.</p>
 <h3>O jeito simples: peça</h3>
@@ -210,7 +210,7 @@ ACESSOS PENDENTES
 }</code></pre>
 <table><tr><th style="width:22%">Campo</th><th>Para que serve</th></tr><tr><td><code>depende</code></td><td>O que precisa terminar antes. Passos sem dependência entre si rodam em paralelo</td></tr><tr><td><code>revisa</code></td><td>O passo que este agente julga. Se reprovar, o motor manda refazer</td></tr><tr><td><code>checkpoint</code></td><td>A pergunta que a squad faz a você</td></tr><tr><td><code>publica</code></td><td>Copia o documento aprovado para os registros</td></tr></table>
 <p>Cada passo de agente tem uma instrução em <code>passos/&lt;id&gt;.md</code>: o que entregar, em que formato e, no revisor, o que faz reprovar. No fim, valide:</p>
-<pre><code>.fdetools/fde squad validar reuniao-semanal
+<pre><code>.fdetools/fde squad validate reuniao-semanal
 <span class="s">A squad 'reuniao-semanal' é válida: 4 passos.</span></code></pre>
 <div class="nota"><b>Comece pequeno:</b> de três a seis passos, com um revisor antes de cada decisão importante.</div></section>
 
@@ -223,39 +223,39 @@ ACESSOS PENDENTES
   app.log, linha 12: chave da AWS
   app.log, linhas 40 e 52: CPF</code></pre>
 <table><tr><th style="width:32%">Para seguir, repita com</th><th>O que acontece</th></tr>
-<tr><td><code>--mascarar</code></td><td>Troca os valores, e também os e-mails, por marcadores como <code>[CPF-1]</code>. O arquivo original não muda</td></tr>
-<tr><td><code>--aceitar-sensiveis</code></td><td>Envia como está. Use só se o contrato permitir</td></tr></table>
-<p>Na <code>construcao</code>, chave no código novo barra o commit; CPF e cartão só geram um aviso no relatório.</p>
+<tr><td><code>--mask</code></td><td>Troca os valores, e também os e-mails, por marcadores como <code>[CPF-1]</code>. O arquivo original não muda</td></tr>
+<tr><td><code>--accept-sensitive</code></td><td>Envia como está. Use só se o contrato permitir</td></tr></table>
+<p>Na <code>build</code>, chave no código novo barra o commit; CPF e cartão só geram um aviso no relatório.</p>
 <div class="nota"><b>O detector não garante que um texto está limpo.</b> Ele não confere o que você cola na conversa, os arquivos do projeto que os agentes leem, nem o conteúdo de PDF, planilha e imagem. Também não reconhece nomes, endereços, telefones e senhas soltas.</div>
 <h3>Quanto custa</h3>
 <p>Uma execução de teste de cada squad, em projetos pequenos, em dezembro de 2026:</p>
-<table><tr><th>Squad</th><th>Custo</th><th>Tempo dos agentes</th></tr><tr><td><code>discovery</code></td><td>US$ 2,32</td><td>6 min</td></tr><tr><td><code>incidente</code></td><td>US$ 1,52</td><td>4 min</td></tr><tr><td><code>construcao</code> (três tarefas pequenas)</td><td>cerca de US$ 2,75</td><td>8 min</td></tr><tr><td><code>entrega</code></td><td>US$ 1,09</td><td>3 min</td></tr></table>
-<p>Projetos maiores custam mais. Mude o limite com <code>--limite 8</code> ao rodar. Ele é conferido entre as chamadas, então a última pode passar um pouco. O gasto de um agente interrompido não entra na conta.</p></section>
+<table><tr><th>Squad</th><th>Custo</th><th>Tempo dos agentes</th></tr><tr><td><code>discovery</code></td><td>US$ 2,32</td><td>6 min</td></tr><tr><td><code>incident</code></td><td>US$ 1,52</td><td>4 min</td></tr><tr><td><code>build</code> (três tarefas pequenas)</td><td>cerca de US$ 2,75</td><td>8 min</td></tr><tr><td><code>delivery</code></td><td>US$ 1,09</td><td>3 min</td></tr></table>
+<p>Projetos maiores custam mais. Mude o limite com <code>--limit 8</code> ao rodar. Ele é conferido entre as chamadas, então a última pode passar um pouco. O gasto de um agente interrompido não entra na conta.</p></section>
 
 <section id="c11"><h2>11. Resolver problemas</h2>
 <table><tr><th style="width:38%">Situação</th><th>O que fazer</th></tr>
-<tr><td>O terminal fechou no meio</td><td class="q"><code>.fdetools/fde squad continuar</code></td></tr>
+<tr><td>O terminal fechou no meio</td><td class="q"><code>.fdetools/fde squad continue</code></td></tr>
 <tr><td>Não sei em que ponto parou</td><td class="q"><code>.fdetools/fde squad status</code> ou o board</td></tr>
-<tr><td>Parou no limite de custo</td><td class="q"><code>.fdetools/fde squad continuar --limite 15</code>, com o novo total</td></tr>
-<tr><td>"Há dados sensíveis, e nada foi enviado"</td><td>Repita o comando com <code>--mascarar</code> ou retire os dados. Veja o capítulo 10</td></tr>
-<tr><td>A construção parou por causa de uma chave no código</td><td>Mande um recado com <code>--orientacao</code> para tirar a chave. Se for falsa, de teste, use <code>continuar --aceitar-sensiveis</code></td></tr>
-<tr><td>O resumo não mostra os acessos pendentes</td><td>Seu <code>projeto.md</code> é anterior à tabela. Atualize o fdetools e rode <code>/fde-inicio</code></td></tr>
+<tr><td>Parou no limite de custo</td><td class="q"><code>.fdetools/fde squad continue --limit 15</code>, com o novo total</td></tr>
+<tr><td>"Há dados sensíveis, e nada foi enviado"</td><td>Repita o comando com <code>--mask</code> ou retire os dados. Veja o capítulo 10</td></tr>
+<tr><td>A construção parou por causa de uma chave no código</td><td>Mande um recado com <code>--guidance</code> para tirar a chave. Se for falsa, de teste, use <code>continue --accept-sensitive</code></td></tr>
+<tr><td>O resumo não mostra os acessos pendentes</td><td>Seu <code>projeto.md</code> é anterior à tabela. Atualize o fdetools e rode <code>/fde-start</code></td></tr>
 <tr><td>"Há mais de uma execução aberta"</td><td>Informe o id mostrado, no fim do comando</td></tr>
-<tr><td>Comecei com o pedido errado</td><td class="q"><code>.fdetools/fde squad cancelar</code>. Os arquivos ficam</td></tr>
+<tr><td>Comecei com o pedido errado</td><td class="q"><code>.fdetools/fde squad cancel</code>. Os arquivos ficam</td></tr>
 <tr><td>"Os testes já falham antes de qualquer mudança"</td><td>Se precisam de rede ou credencial, comece de novo e diga quais testes rodar. Se é defeito, corrija antes</td></tr>
 <tr><td>A construção não viu uma mudança minha</td><td>Faça o commit e comece de novo</td></tr>
 <tr><td>Surgiram arquivos <code>.novo</code> depois de atualizar</td><td>Você tinha alterado os originais. Compare, junte o que quiser e apague os <code>.novo</code></td></tr></table>
 <p>Não resolveu? Abra uma issue em github.com/Senhordim/fdetools, sem dados do cliente.</p>
-<div class="pratique"><h3>Pratique</h3><ul><li>Crie um arquivo <code>teste.log</code> com a linha <code>cpf 529.982.247-25</code>, um número de exemplo.</li><li>Rode a <code>incidente</code> com esse arquivo em <code>--anexo</code> e veja a squad parar, sem gastar nada.</li><li>Abra o <code>projeto.md</code> e confira se os acessos que você espera estão na tabela.</li></ul></div></section>
+<div class="pratique"><h3>Pratique</h3><ul><li>Crie um arquivo <code>teste.log</code> com a linha <code>cpf 529.982.247-25</code>, um número de exemplo.</li><li>Rode a <code>incident</code> com esse arquivo em <code>--attach</code> e veja a squad parar, sem gastar nada.</li><li>Abra o <code>projeto.md</code> e confira se os acessos que você espera estão na tabela.</li></ul></div></section>
 
 <section id="c12"><h2>12. Folha de consulta</h2>
 <h3>Instalação</h3><p>Todos começam com <code>npx github:Senhordim/fdetools</code></p>
-<table><tr><td style="width:42%"><code>init</code></td><td>Instala no projeto atual</td></tr><tr><td><code>update</code></td><td>Atualiza e preserva o que você mudou</td></tr><tr><td><code>remover</code></td><td>Desinstala. Registros, execuções e suas squads ficam</td></tr></table>
+<table><tr><td style="width:42%"><code>init</code></td><td>Instala no projeto atual</td></tr><tr><td><code>update</code></td><td>Atualiza e preserva o que você mudou</td></tr><tr><td><code>remove</code></td><td>Desinstala. Registros, execuções e suas squads ficam</td></tr></table>
 <h3>Squads</h3><p>Todos começam com <code>.fdetools/fde squad</code></p>
-<table><tr><td style="width:42%"><code>lista</code></td><td>Mostra as squads disponíveis</td></tr><tr><td><code>rodar &lt;squad&gt; "pedido"</code></td><td>Começa. Aceita <code>--anexo</code> e <code>--limite</code></td></tr><tr><td><code>status</code></td><td>Mostra etapas, custo e próxima decisão</td></tr><tr><td><code>aprovar</code></td><td>Aprova. Aceita <code>--resposta</code> e <code>--anexo</code></td></tr><tr><td><code>rejeitar --motivo "..."</code></td><td>Devolve para correção</td></tr><tr><td><code>continuar</code></td><td>Segue. Aceita <code>--limite</code> e <code>--orientacao</code></td></tr><tr><td><code>cancelar</code></td><td>Encerra e mantém os arquivos</td></tr><tr><td><code>validar &lt;squad&gt;</code></td><td>Confere a definição de uma squad</td></tr></table>
+<table><tr><td style="width:42%"><code>list</code></td><td>Mostra as squads disponíveis</td></tr><tr><td><code>run &lt;squad&gt; "pedido"</code></td><td>Começa. Aceita <code>--attach</code> e <code>--limit</code></td></tr><tr><td><code>status</code></td><td>Mostra etapas, custo e próxima decisão</td></tr><tr><td><code>approve</code></td><td>Aprova. Aceita <code>--answer</code> e <code>--attach</code></td></tr><tr><td><code>reject --reason "..."</code></td><td>Devolve para correção</td></tr><tr><td><code>continue</code></td><td>Segue. Aceita <code>--limit</code> e <code>--guidance</code></td></tr><tr><td><code>cancel</code></td><td>Encerra e mantém os arquivos</td></tr><tr><td><code>validate &lt;squad&gt;</code></td><td>Confere a definição de uma squad</td></tr></table>
 <h3>Projeto</h3><p>Todos começam com <code>.fdetools/fde</code></p>
-<table><tr><td style="width:42%"><code>board</code></td><td>Mostra os agentes trabalhando, no navegador</td></tr><tr><td><code>resumo</code></td><td>Ações abertas, por prazo, e acessos pendentes</td></tr><tr><td><code>acao add "..." --dono --prazo</code></td><td>Registra uma ação</td></tr><tr><td><code>acao feita A-001</code></td><td>Conclui uma ação</td></tr><tr><td><code>decisao "..." --motivo --quem</code></td><td>Registra uma decisão</td></tr></table>
-<h3>Dados sensíveis</h3><p>Valem em <code>rodar</code>, <code>aprovar</code>, <code>rejeitar</code> e <code>continuar</code></p>
-<table><tr><td style="width:42%"><code>--mascarar</code></td><td>Troca os valores por marcadores e envia</td></tr><tr><td><code>--aceitar-sensiveis</code></td><td>Envia como está</td></tr></table>
-<div class="nota"><b>O ciclo inteiro:</b> rodar → ler → aprovar ou rejeitar → continuar, até a squad concluir.</div></section>
+<table><tr><td style="width:42%"><code>board</code></td><td>Mostra os agentes trabalhando, no navegador</td></tr><tr><td><code>summary</code></td><td>Ações abertas, por prazo, e acessos pendentes</td></tr><tr><td><code>action add "..." --owner --due</code></td><td>Registra uma ação</td></tr><tr><td><code>action done A-001</code></td><td>Conclui uma ação</td></tr><tr><td><code>decision "..." --reason --by</code></td><td>Registra uma decisão</td></tr></table>
+<h3>Dados sensíveis</h3><p>Valem em <code>run</code>, <code>approve</code>, <code>reject</code> e <code>continue</code></p>
+<table><tr><td style="width:42%"><code>--mask</code></td><td>Troca os valores por marcadores e envia</td></tr><tr><td><code>--accept-sensitive</code></td><td>Envia como está</td></tr></table>
+<div class="nota"><b>O ciclo inteiro:</b> <code>run</code> → ler → <code>approve</code> ou <code>reject</code> → <code>continue</code>, até a squad concluir.</div></section>
 </body></html>

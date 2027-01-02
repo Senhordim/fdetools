@@ -1,0 +1,261 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Practical guide to fdetools</title><meta name="author" content="fdetools">
+<style>
+@page{size:A4;margin:17mm 19mm 17mm;@bottom-left{content:"Practical guide to fdetools";font:8.5pt Helvetica,Arial;color:#5b6660}@bottom-right{content:counter(page);font:8.5pt Helvetica,Arial;color:#5b6660}}
+@page:first{@bottom-left{content:""}@bottom-right{content:""}}
+*{box-sizing:border-box}html{-webkit-print-color-adjust:exact}
+body{margin:0;font:10.5pt/1.5 "Helvetica Neue",Helvetica,Arial,sans-serif;color:#1d2421}
+h1,h2,h3{line-height:1.2;break-after:avoid;margin:0}
+h2{font-size:20pt;margin-bottom:8pt;color:#0b4f41}
+h3{font-size:12.5pt;margin:15pt 0 4pt}
+p{margin:0 0 7pt}ul,ol{margin:0 0 8pt;padding-left:17pt}li{margin-bottom:3pt}
+section{break-before:page}section.segue{break-before:auto;margin-top:26pt}
+.objetivo{color:#5b6660;margin-bottom:10pt}
+code{font:9pt Menlo,monospace;background:#eef1ee;padding:1pt 3pt;border-radius:2pt}
+pre{font:8.6pt/1.5 Menlo,monospace;background:#1d2421;color:#eef3f0;padding:9pt 11pt;border-radius:4pt;margin:4pt 0 9pt;white-space:pre-wrap;break-inside:avoid}
+pre code{font:inherit;background:none;padding:0}
+pre .s{color:#a9b8b1}pre.saida{background:#f3f5f3;color:#1d2421;border:1px solid #d5dad6}
+.fala{border:1px solid #9ec9bd;background:#edf7f4;border-radius:4pt;padding:8pt 11pt;margin:4pt 0 9pt;break-inside:avoid}
+.fala b{display:block;font-size:8.5pt;color:#0b6b57;margin-bottom:1pt}
+.nota{background:#fdf0dc;border-radius:4pt;padding:8pt 11pt;margin:8pt 0;break-inside:avoid}
+.nota b{color:#8a4b00}
+table{border-collapse:collapse;width:100%;margin:5pt 0 10pt;font-size:9.5pt}
+th{text-align:left;border-bottom:1.5px solid #0b4f41;padding:4pt 8pt 4pt 0}td{border-bottom:1px solid #d5dad6;padding:5pt 8pt 5pt 0;vertical-align:top}tr{break-inside:avoid}
+td code{white-space:nowrap}td.q code{white-space:normal}
+figure{margin:6pt 0 10pt;break-inside:avoid}figure img{display:block;width:84%;border:1px solid #d5dad6;border-radius:4pt}figcaption{font-size:8.8pt;color:#5b6660}
+.pratique{border:1.5px solid #0b6b57;border-radius:4pt;padding:9pt 12pt;margin-top:13pt;break-inside:avoid}
+.pratique h3{margin:0 0 4pt;color:#0b6b57}.pratique ul{list-style:none;padding:0;margin:0}.pratique li::before{content:"☐  "}
+.capa{height:250mm;display:flex;flex-direction:column}
+.capa h1{font-size:38pt;color:#0b4f41;margin-top:34mm;letter-spacing:-.5pt}
+.capa .sub{font-size:15pt;color:#38443f;max-width:135mm;margin:10pt 0 22mm;line-height:1.4}
+.capa ol{columns:2;column-gap:14mm;padding-left:16pt;font-size:10.5pt}.capa li{margin-bottom:6pt;break-inside:avoid}.capa a{color:inherit;text-decoration:none}
+.capa .pe{margin-top:auto;font-size:9pt;color:#5b6660}
+svg text{font-family:"Helvetica Neue",Helvetica,Arial,sans-serif}
+.dois{display:grid;grid-template-columns:1fr 1fr;gap:12pt}
+</style></head><body>
+<div class="capa"><h1>Practical guide<br>to fdetools</h1>
+<p class="sub">Learn to delegate work to a team of agents without giving up the decisions.</p>
+<h3 style="margin-top:0">What you will learn</h3>
+<ol>
+<li><a href="#c1">The idea in one minute</a></li><li><a href="#c2">Prepare a project</a></li><li><a href="#c3">Run the first squad</a></li><li><a href="#c4">Decide well at the stops</a></li><li><a href="#c5">Watch the agents work</a></li><li><a href="#c6">Choose between squad and skill</a></li><li><a href="#c7">Delegate code</a></li><li><a href="#c8">Use it every day</a></li><li><a href="#c9">Create your own squad</a></li><li><a href="#c10">Take care of data and cost</a></li><li><a href="#c11">Solve problems</a></li><li><a href="#c12">Cheat sheet</a></li></ol>
+<p class="pe">For people who work as a Forward Deployed Engineer (FDE) and already use the terminal. Based on fdetools 0.3.0, January 2027.<br>The projects, names and numbers in the examples are made up. The code is at github.com/Senhordim/fdetools.</p></div>
+
+<section id="c1"><h2>1. The idea in one minute</h2>
+<p>The client asks for something vague, a system breaks, a project has to change hands. Each of these situations calls for the same steps: gather, write, review and decide. fdetools hands the first three to a team of agents, the <b>squad</b>. Deciding stays with you.</p>
+<svg viewBox="0 0 640 150" width="100%" role="img" aria-label="The agent produces, the reviewer checks, you decide. Both the reviewer and you can send the work back to the agent.">
+<defs><marker id="m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#5b6660"/></marker></defs>
+<g fill="#fff" stroke="#0b6b57" stroke-width="1.3"><rect x="2" y="30" width="110" height="46" rx="4"/><rect x="152" y="30" width="130" height="46" rx="4"/><rect x="322" y="30" width="130" height="46" rx="4"/><rect x="492" y="30" width="146" height="46" rx="4" fill="#fdf0dc" stroke="#8a4b00"/></g>
+<g font-size="13" text-anchor="middle" fill="#1d2421"><text x="57" y="57">Your request</text><text x="217" y="57">Agent produces</text><text x="387" y="57">Reviewer checks</text><text x="565" y="57" font-weight="bold">You decide</text></g>
+<g stroke="#5b6660" stroke-width="1.3" fill="none"><path d="M113 53H150" marker-end="url(#m)"/><path d="M283 53H320" marker-end="url(#m)"/><path d="M453 53H490" marker-end="url(#m)"/><path d="M387 77V100H232V79" marker-end="url(#m)"/><path d="M565 77V128H202V79" marker-end="url(#m)"/></g>
+<g font-size="11" fill="#5b6660" text-anchor="middle"><text x="310" y="95">rejected: redo</text><text x="420" y="123">you sent it back, with the reason: redo</text></g></svg>
+<h3>Six words to remember</h3>
+<table><tr><th style="width:24%">Word</th><th>What it is</th></tr>
+<tr><td><b>Squad</b></td><td>A workflow in steps, with agents and decision points</td></tr>
+<tr><td><b>Agent</b></td><td>A call to Claude Code with a role: investigator, writer, architect, reviewer</td></tr>
+<tr><td><b>Checkpoint</b></td><td>The point where the squad stops and waits for your decision</td></tr>
+<tr><td><b>Run</b></td><td>One pass of the squad for one request. It is saved: you can close the terminal and come back later</td></tr>
+<tr><td><b>Engine</b></td><td>The program that follows the order, calls the agents and controls the cost</td></tr>
+<tr><td><b>Records</b></td><td>The project's memory: context, actions, decisions, meetings and approved documents</td></tr></table>
+<h3>Why not just ask Claude for everything?</h3>
+<p>For small tasks, just ask. A squad pays off when a mistake is expensive: another agent looks for flaws before the work reaches you, a program enforces the order, and no important step goes through without your approval.</p></section>
+
+<section id="c2"><h2>2. Prepare a project</h2><p class="objetivo">By the end, fdetools will be installed and will know your project.</p>
+<h3>Step 1. Check the requirements</h3>
+<ul><li>macOS or Linux. On Windows, use WSL.</li><li>Claude Code, already logged in.</li><li>Node 20 or newer and Python 3.9 or newer.</li></ul>
+<pre><code>claude --version; node --version; python3 --version</code></pre>
+<h3>Step 2. Install it at the project root</h3>
+<p>It works for an existing project or an empty folder.</p>
+<pre><code>cd my-project
+npx github:Senhordim/fdetools init</code></pre>
+<p>By default, the installation is yours alone and does not show up in <code>git status</code>. To version it with the team, use <code>init --shared</code>; records and runs still stay on your machine only. The language follows your system; to choose, use <code>--lang en</code> or <code>--lang pt-BR</code>.</p>
+<h3>Step 3. Open Claude Code in the same folder</h3>
+<p>Run <code>claude</code>. It asks whether you trust the folder. Accept if you trust the project: the safety guards in fdetools depend on it.</p>
+<h3>Step 4. Introduce the project</h3>
+<div class="fala"><b>You type in the conversation</b>/fde-start</div>
+<p>Claude reads what is already there and asks what the code does not show: the problem, the client, the people, the deadlines and the access you have already requested. Describe it your way or paste an email. It proposes a summary, and you confirm before it saves.</p>
+<div class="nota"><b>Do not skip this step.</b> The squads read this context. The better it is, the fewer repeated questions and assumptions you get.</div>
+<div class="pratique"><h3>Practice</h3><ul><li>Install it in a test project.</li><li>Run <code>/fde-start</code> and open <code>.fdetools/registros/projeto.md</code>.</li><li>Fix one piece of information that was left "to be confirmed".</li></ul></div></section>
+
+<section id="c3"><h2>3. Run the first squad</h2><p class="objetivo">By the end, you will have taken a vague request to an approved scope.</p>
+<p>Let's use <code>discovery</code>. The client's request is "I want a dashboard to track deliveries".</p>
+<h3>Step 1. Ask in your own words</h3>
+<div class="fala"><b>You, in the Claude Code conversation</b>Run discovery for this request: the client wants a dashboard to track deliveries.</div>
+<p>Claude states the cost limit and waits for your ok. The squad works in the background.</p>
+<h3>Step 2. Answer the questions</h3>
+<p>The squad stops and shows what it found and what is still missing:</p>
+<pre class="saida"><code>✓ code (US$ 0.30): The system already stores the status of each delivery,
+  but not the time of the change.
+✓ context (US$ 0.30): The client wants to track deliveries. Today the team
+  answers by phone, with a spreadsheet.
+
+⏸ gaps: Answer the questions you can.
+    open point: Who will use the dashboard: the internal team or the end customer?
+    open point: How many calls a day should the dashboard avoid?</code></pre>
+<div class="fala"><b>You</b>The internal team will use it. Today there are about 40 calls a day.</div>
+<p>Don't know an answer? Say so. It goes into the scope as an assumption to test.</p>
+<h3>Step 3. Read and decide</h3>
+<p>One agent writes the scope and another reviews it. Claude summarizes both and asks whether you approve. Once approved, the document goes to <code>.fdetools/registros/documentos/scope.md</code>.</p>
+<h3>Step 4. Go on to the solution</h3>
+<p>The same squad proposes options, waits for your choice and designs the solution. In all, you make four decisions: gaps, scope, option and solution.</p>
+<h3>The same path, directly in the terminal</h3>
+<p>In the conversation, Claude takes care of these commands. Knowing them helps you understand what happens:</p>
+<pre><code>.fdetools/fde squad run discovery "The client wants a delivery dashboard"
+.fdetools/fde squad approve --answer "The internal team. About 40 calls."
+.fdetools/fde squad continue</code></pre>
+<div class="nota"><b>Approving does not resume the work.</b> What moves the squad forward is <code>continue</code>.</div></section>
+
+<section id="c4"><h2>4. Decide well at the stops</h2><p class="objetivo">The quality of the result depends more on your decisions than on the initial request.</p>
+<h3>Before you approve, three questions</h3>
+<ol><li><b>What did the reviewer point out?</b> Start there: it is where the document is weakest.</li><li><b>What is fact and what is assumption?</b> Check the numbers and where they came from.</li><li><b>Would I defend this in front of the client?</b> If you hesitate, send it back.</li></ol>
+<h3>How to send it back</h3>
+<p>The reason is all the agent gets to fix the work. Say what is wrong and what you expect.</p>
+<table><tr><th style="width:38%">Weak reason</th><th>Reason that works</th></tr>
+<tr><td>"I didn't like it."</td><td>"The target needs a date. Use April 30."</td></tr>
+<tr><td>"It's too long."</td><td>"The sponsor reads for one minute. Keep problem, target and first delivery on one page."</td></tr>
+<tr><td>"The report is missing things."</td><td>"The financial impact is missing: 140 orders were affected, and finance has the amount."</td></tr></table>
+<pre><code>.fdetools/fde squad reject --reason "The target needs a date. Use April 30."
+.fdetools/fde squad continue</code></pre>
+<h3>You can also edit</h3>
+<p>For a small adjustment, edit the document shown and approve. The edited version is the one that counts, and the engine tells you it changed after the review. The exception is the <code>build</code> plan: it only changes with <code>reject</code>.</p>
+<h3>When the reviewer is not convinced</h3>
+<p>Rejected work goes back to the agent with the reasons, up to two times. If it still does not pass, the squad stops and asks you. Approving means accepting it with that caveat; rejecting asks for one more round, now with your guidance.</p>
+<div class="pratique"><h3>Practice</h3><ul><li>Send a scope back on purpose, with a specific reason.</li><li>Compare <code>v1.md</code> and <code>v2.md</code> in the run's folder, under <code>.fdetools/execucoes/</code>.</li></ul></div></section>
+
+<section id="c5"><h2>5. Watch the agents work</h2><p class="objetivo">The board shows, in the browser, who is working, who is waiting and when it is your turn.</p>
+<pre><code>.fdetools/fde board</code></pre>
+<p>The page opens by itself and updates every second. Keep it open next to the conversation.</p>
+<figure><img src="build.png" alt="Board with the build squad: the programmer is working on the third of four tasks"><figcaption>A build in progress: two tasks done, and the programmer on the third. Sample data.</figcaption></figure>
+<figure><img src="decision.png" alt="Board with the discovery squad stopped, waiting for the scope to be approved"><figcaption>The squad has stopped and is waiting for your decision. The notice has the commands ready. Sample data.</figcaption></figure>
+<h3>How to read it</h3>
+<ul><li><b>A column with two cards:</b> both agents work at the same time.</li><li><b>Click a card</b> to see its summary, open points and document path.</li><li><b>"Interrupted":</b> the engine stopped halfway. Everything that finished is saved; run <code>continue</code>.</li></ul>
+<p>The board only shows: you still decide in the conversation or in the terminal. <code>Ctrl+C</code> closes the board, and the squads keep running. If the command does not exist in your project, update fdetools with <code>update</code>.</p></section>
+
+<section id="c6"><h2>6. Choose between squad and skill</h2><p class="objetivo">A squad is for work that deserves review and stops. A skill is for the rest, right in the conversation.</p>
+<h3>The four squads</h3>
+<table><tr><th>You have</th><th>Use</th><th>You get</th><th>Default limit</th></tr>
+<tr><td>A vague client request</td><td><code>discovery</code></td><td>Scope and solution</td><td>US$ 5</td></tr>
+<tr><td>A symptom and logs</td><td><code>incident</code></td><td>Cause, report and message to the client</td><td>US$ 4</td></tr>
+<tr><td>A coding task</td><td><code>build</code></td><td>Tested and reviewed branch</td><td>US$ 10</td></tr>
+<tr><td>A finished project to hand over</td><td><code>delivery</code></td><td>Handoff for whoever will operate it</td><td>US$ 4</td></tr></table>
+<h3>The skills</h3>
+<table><tr><th>When</th><th>Type in the conversation</th></tr>
+<tr><td>A new project comes in</td><td><code>/fde-start</code></td></tr><tr><td>Start or end of the day</td><td><code>/fde-day</code></td></tr><tr><td>Before or after a meeting</td><td><code>/fde-meeting</code></td></tr><tr><td>A new but small request</td><td><code>/fde-scope</code></td></tr><tr><td>Design how to solve it</td><td><code>/fde-solution</code></td></tr><tr><td>Something broke, and you want to investigate together</td><td><code>/fde-diagnose</code></td></tr><tr><td>Update the client or leadership</td><td><code>/fde-status-update</code></td></tr><tr><td>Vacation or a change of owner</td><td><code>/fde-handoff</code></td></tr><tr><td>Run, follow or create squads</td><td><code>/fde-squad</code></td></tr></table>
+<div class="nota"><b>When in doubt, start with the skill.</b> It is faster and cheaper. If the subject grows, move to the squad: it reads the same records.</div>
+<h3>Example: an incident, with the logs attached</h3>
+<pre><code>.fdetools/fde squad run incident "Orders disappeared on Friday night" --attach app.log</code></pre>
+<p>The squad proposes the cause and a check. You do the check and describe the result. Without confirmation, the report treats the cause as a hypothesis. The message to the client comes out as a draft: nothing is sent.</p></section>
+
+<section id="c7"><h2>7. Delegate code</h2><p class="objetivo">The <code>build</code> squad takes a task and returns a finished branch for you to check.</p>
+<h3>Before the first time</h3>
+<ul><li>The project must be a git repository with at least one commit.</li><li>Install the superpowers plugin, whose method the agents follow:</li></ul>
+<pre><code>claude plugin install superpowers@claude-plugins-official</code></pre>
+<ul><li>On Linux, also install <code>bubblewrap</code> and <code>socat</code>.</li></ul>
+<h3>Make a good request</h3>
+<p>Say <b>what to do</b> and <b>how to know it is ready</b>.</p>
+<table><tr><th style="width:32%">Weak request</th><th>Request that works</th></tr><tr><td>"Improve the report."</td><td>"Export the report as CSV, with the filters on the screen. Done when it opens in Excel with accents."</td></tr></table>
+<h3>What happens</h3>
+<ol><li><b>Plan.</b> The agents read the code and propose tasks and commands.</li><li><b>You approve the plan.</b> It is the only planned stop until the code is ready.</li><li><b>Build.</b> For each task, one agent codes, the engine runs the tests, another agent reviews and the engine commits. If an access key shows up in the code, the task goes back before the commit.</li><li><b>Final review.</b> An agent compares the whole change with the request.</li><li><b>You receive the branch</b> <code>fde/...</code> or send it back with what is missing, and that becomes a new task.</li></ol>
+<div class="nota"><b>When you approve the plan, read the prepare command.</b> It installs dependencies and, for that, uses the network and can read <code>~/.npmrc</code> and <code>~/.pypirc</code>. The other commands run without network.</div>
+<h3>What is yours stays yours</h3>
+<p>The work happens in a separate copy, starting from your <b>last commit</b>. Commit what the squad needs to see. Your files and your branch are not touched, and nothing is pushed: push and PR are up to you.</p>
+<h3>Stopped halfway? Send a note</h3>
+<pre><code>.fdetools/fde squad continue --guidance "Use the existing format_date function"</code></pre>
+<h3>When not to use it yet</h3>
+<p>Tests that depend on the network, Docker or an external database do not work. Submodules arrive empty, and private dependencies over SSH are not downloaded. In those cases, code in the conversation.</p></section>
+
+<section id="c8"><h2>8. Use it every day</h2><p class="objetivo">A simple routine to keep the project under control.</p>
+<table><tr><th style="width:20%">Moment</th><th style="width:28%">What to do</th><th>What you get</th></tr>
+<tr><td><b>Morning</b></td><td><code>/fde-day</code></td><td>One priority, up to three next items and who to follow up with, with the message ready</td></tr>
+<tr><td><b>Before the meeting</b></td><td><code>/fde-meeting</code></td><td>Half a page: what needs to be decided and the questions in order</td></tr>
+<tr><td><b>After the meeting</b></td><td><code>/fde-meeting</code> and paste the transcript</td><td>Decisions, actions with owner and due date, risks and a draft recap</td></tr>
+<tr><td><b>During the work</b></td><td>A squad in the background</td><td>You do something else and come back when there is a decision</td></tr>
+<tr><td><b>Friday</b></td><td><code>/fde-status-update</code></td><td>A text of up to 200 words for the client</td></tr>
+<tr><td><b>End of the day</b></td><td><code>/fde-day</code>, "close the day"</td><td>Records up to date and tomorrow's first step</td></tr></table>
+<h3>Actions and decisions</h3>
+<p>Claude records them for you, with your ok. It is quick in the terminal too:</p>
+<pre><code>.fdetools/fde action add "Confirm the number of calls" --owner Ana --due 2027-01-15
+.fdetools/fde decision "Use the existing API" --reason "Avoids a new service" --by Ana
+.fdetools/fde summary</code></pre>
+<pre class="saida"><code>Today: 2027-01-02 | open actions: 1
+
+LATER
+  A-001  2027-01-15  [Ana] Confirm the number of calls
+
+PENDING ACCESS
+  Orders API  [Ana] for 5 days</code></pre>
+<p>To complete it: <code>.fdetools/fde action done A-001</code>. Always record the <b>reason</b> for a decision: in three months someone will ask, and the handoff uses these records too.</p>
+<h3>Access you are waiting for from the client</h3>
+<p>In <code>.fdetools/registros/projeto.md</code>, a table says which systems the project depends on. <code style="white-space:nowrap">/fde-start</code> helps you fill it in. Write down who grants access and how long you have been waiting, never the password.</p>
+<table><tr><th>System</th><th>What it is for</th><th>Owner</th><th>Access</th><th>Since</th><th>Personal data</th></tr>
+<tr><td>Orders API</td><td>Delivery status</td><td>Ana</td><td>pending</td><td>2026-12-28</td><td>yes</td></tr></table>
+<p><code>Access</code> can be <code>approved</code>, <code>pending</code>, <code>denied</code> or <code>to be confirmed</code>. <code>summary</code> lists the pending ones, and <code>/fde-day</code> gives you the follow-up message.</p></section>
+
+<section id="c9"><h2>9. Create your own squad</h2><p class="objetivo">It is worth it when you repeat the same work and always want a review.</p>
+<h3>The easy way: ask</h3>
+<div class="fala"><b>You</b>Create a squad to prepare the weekly meeting with the client.</div>
+<p>Claude asks which document comes out at the end and where you want to decide. Then it shows the steps, writes the files and validates them.</p>
+<h3>What it looks like inside</h3>
+<p>Each squad is a folder in <code>.fdetools/squads/</code>. The <code>squad.json</code> file describes the flow, with field names in Portuguese:</p>
+<pre><code>{
+  "nome": "Weekly meeting",
+  "descricao": "Agenda for the weekly meeting with the client",
+  "entrada": "When is the meeting, and what worries you?",
+  "limite_usd": 2,
+  "passos": [
+    {"id": "research", "agente": "fde-investigador"},
+    {"id": "agenda", "agente": "fde-redator", "depende": ["research"]},
+    {"id": "review", "agente": "fde-revisor", "depende": ["agenda"], "revisa": "agenda"},
+    {"id": "approve", "checkpoint": "Approve the agenda?", "depende": ["review"],
+     "publica": {"agenda": "agenda.md"}}
+  ]
+}</code></pre>
+<table><tr><th style="width:22%">Field</th><th>What it is for</th></tr><tr><td><code>depende</code></td><td>"Depends on": what must finish first. Steps that do not depend on each other run in parallel</td></tr><tr><td><code>revisa</code></td><td>"Reviews": the step this agent judges. If it rejects, the engine has it redone</td></tr><tr><td><code>checkpoint</code></td><td>The question the squad asks you</td></tr><tr><td><code>publica</code></td><td>"Publishes": copies the approved document to the records</td></tr></table>
+<p>Each agent step has its instructions in <code>passos/&lt;id&gt;.md</code>: what to deliver, in which format and, for a reviewer, what leads to a rejection. At the end, validate it:</p>
+<pre><code>.fdetools/fde squad validate weekly-meeting
+<span class="s">Squad 'weekly-meeting' is valid: 4 steps.</span></code></pre>
+<div class="nota"><b>Start small:</b> three to six steps, with a reviewer before each important decision.</div></section>
+
+<section id="c10"><h2>10. Take care of data and cost</h2><p class="objetivo">The engine helps you avoid sending what should not leave. The final check is still yours.</p>
+<h3>Client data</h3>
+<ul><li><b>Make sure the contract allows it.</b> What the agents read is sent to the model.</li><li>Do not put passwords or tokens in requests, attachments or records.</li><li>Records and runs stay on your machine only, with <b>no backup</b>. <code>git clean -fdx</code> deletes everything.</li><li>Before a push, a deploy, a database write or sending data through MCP, Claude asks for confirmation. This guard prevents mistakes; it is not a sandbox.</li></ul>
+<h3>When the squad finds sensitive data</h3>
+<p>Before sending requests, answers and attachments, the engine looks for keys of known services, private keys, passwords in URLs, card numbers and CPF (Brazilian ID). If it finds any, it shows where, never the value:</p>
+<pre class="saida"><code>Error: there is sensitive data, and nothing was sent.
+  app.log, line 12: AWS key
+  app.log, lines 40 and 52: CPF (Brazilian ID number)</code></pre>
+<table><tr><th style="width:32%">To go on, repeat with</th><th>What happens</th></tr>
+<tr><td><code>--mask</code></td><td>Replaces the values, and also emails, with markers such as <code>[KEY-1]</code>. The original file does not change</td></tr>
+<tr><td><code>--accept-sensitive</code></td><td>Sends it as it is. Use it only if the contract allows it</td></tr></table>
+<p>In <code>build</code>, a key in the new code blocks the commit; CPF and card numbers only produce a warning.</p>
+<div class="nota"><b>The detector does not guarantee that a text is clean.</b> It does not check what you paste into the conversation, the project files agents read, PDFs, spreadsheets or images. Nor does it recognize names, addresses, phone numbers, loose passwords or other countries' ID numbers.</div>
+<h3>How much it costs</h3>
+<p>One test run of each squad, in small projects, in December 2026:</p>
+<table><tr><th>Squad</th><th>Cost</th><th>Agent time</th></tr><tr><td><code>discovery</code></td><td>US$ 2.32</td><td>6 min</td></tr><tr><td><code>incident</code></td><td>US$ 1.52</td><td>4 min</td></tr><tr><td><code>build</code> (three small tasks)</td><td>about US$ 2.75</td><td>8 min</td></tr><tr><td><code>delivery</code></td><td>US$ 1.09</td><td>3 min</td></tr></table>
+<p>Larger projects cost more. Change the limit with <code>--limit 8</code> when you run it. It is checked between calls, so the last one may go slightly over. What an interrupted agent spent is not counted.</p></section>
+
+<section id="c11"><h2>11. Solve problems</h2>
+<table><tr><th style="width:38%">Situation</th><th>What to do</th></tr>
+<tr><td>The terminal closed halfway</td><td class="q"><code>.fdetools/fde squad continue</code></td></tr>
+<tr><td>I don't know where it stopped</td><td class="q"><code>.fdetools/fde squad status</code> or the board</td></tr>
+<tr><td>It stopped at the cost limit</td><td class="q"><code>.fdetools/fde squad continue --limit 15</code>, with the new total</td></tr>
+<tr><td>"There is sensitive data, and nothing was sent"</td><td>Repeat the command with <code>--mask</code> or remove the data. See chapter 10</td></tr>
+<tr><td>The build stopped because of a key in the code</td><td>Send a note with <code>--guidance</code> to remove the key. If it is a fake one, for tests, use <code>continue --accept-sensitive</code></td></tr>
+<tr><td>The summary does not show pending access</td><td>Your <code>projeto.md</code> is older than the table. Update fdetools and run <code>/fde-start</code></td></tr>
+<tr><td>"There is more than one open run"</td><td>Give the id shown, at the end of the command</td></tr>
+<tr><td>I started with the wrong request</td><td class="q"><code>.fdetools/fde squad cancel</code>. The files stay</td></tr>
+<tr><td>"The tests already fail before any change"</td><td>If they need the network or a credential, start again and say which tests to run. If it is a defect, fix it first</td></tr>
+<tr><td>The build did not see a change of mine</td><td>Commit it and start again</td></tr>
+<tr><td><code>.novo</code> files appeared after an update</td><td>You had changed the originals. Compare them, merge what you want and delete the <code>.novo</code> files</td></tr></table>
+<p>Still stuck? Open an issue at github.com/Senhordim/fdetools, without client data.</p>
+<div class="pratique"><h3>Practice</h3><ul><li>Create a file <code>test.log</code> with the line <code>cpf 529.982.247-25</code>, a sample number.</li><li>Run <code>incident</code> with that file in <code>--attach</code> and watch the squad stop, without spending anything.</li><li>Open <code>projeto.md</code> and check that the access you are waiting for is in the table.</li></ul></div></section>
+
+<section id="c12"><h2>12. Cheat sheet</h2>
+<h3>Installation</h3><p>They all start with <code>npx github:Senhordim/fdetools</code></p>
+<table><tr><td style="width:42%"><code>init</code></td><td>Installs it in the current project</td></tr><tr><td><code>update</code></td><td>Updates it and keeps what you changed</td></tr><tr><td><code>remove</code></td><td>Uninstalls it. Records, runs and your squads stay</td></tr></table>
+<h3>Squads</h3><p>They all start with <code>.fdetools/fde squad</code></p>
+<table><tr><td style="width:42%"><code>list</code></td><td>Shows the available squads</td></tr><tr><td><code>run &lt;squad&gt; "request"</code></td><td>Starts. Accepts <code>--attach</code> and <code>--limit</code></td></tr><tr><td><code>status</code></td><td>Shows steps, cost and next decision</td></tr><tr><td><code>approve</code></td><td>Approves. Accepts <code>--answer</code> and <code>--attach</code></td></tr><tr><td><code>reject --reason "..."</code></td><td>Sends it back to be fixed</td></tr><tr><td><code>continue</code></td><td>Goes on. Accepts <code>--limit</code> and <code>--guidance</code></td></tr><tr><td><code>cancel</code></td><td>Ends it and keeps the files</td></tr><tr><td><code>validate &lt;squad&gt;</code></td><td>Checks a squad definition</td></tr></table>
+<h3>Project</h3><p>They all start with <code>.fdetools/fde</code></p>
+<table><tr><td style="width:42%"><code>board</code></td><td>Shows the agents working, in the browser</td></tr><tr><td><code>summary</code></td><td>Open actions, by due date, and pending access</td></tr><tr><td><code>action add "..." --owner --due</code></td><td>Records an action</td></tr><tr><td><code>action done A-001</code></td><td>Completes an action</td></tr><tr><td><code>decision "..." --reason --by</code></td><td>Records a decision</td></tr></table>
+<h3>Sensitive data</h3><p>They work in <code>run</code>, <code>approve</code>, <code>reject</code> and <code>continue</code></p>
+<table><tr><td style="width:42%"><code>--mask</code></td><td>Replaces the values with markers and sends</td></tr><tr><td><code>--accept-sensitive</code></td><td>Sends it as it is</td></tr></table>
+<div class="nota"><b>The whole cycle:</b> <code>run</code> → read → <code>approve</code> or <code>reject</code> → <code>continue</code>, until the squad is done.</div></section>
+</body></html>

@@ -1,7 +1,7 @@
 {
   "name": "fdetools",
-  "version": "0.2.0",
-  "description": "Squads de agentes para o dia a dia de um Forward Deployed Engineer, dentro do seu projeto e do Claude Code",
+  "version": "0.3.0",
+  "description": "Squads of agents for the daily work of a Forward Deployed Engineer, inside your project and Claude Code",
   "type": "module",
   "bin": { "fdetools": "bin/fdetools.js" },
   "files": ["bin", "instalador", "pacote"],
