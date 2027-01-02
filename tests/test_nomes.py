@@ -59,6 +59,17 @@ class TestNomes(ComWorkspace):
         self.fde("squad", "run", "t", "lista")
         self.assertEqual(self.estado()["entrada"], "lista")
 
+    def test_texto_que_parece_opcao_de_outro_comando(self):
+        self.fde("acao", "add", "--motivo=foo bar"); self.fde("acao", "add", "nota", "--origem", "--quem=Ana e Bia")
+        s = self.fde("resumo")
+        self.assertIn("--motivo=foo bar", s); self.assertIn("--quem=Ana e Bia", s)
+        self.fde("squad", "rodar", "t", "--motivo=algo com espaco")
+        self.assertEqual(self.estado()["entrada"], "--motivo=algo com espaco")
+
+    def test_opcao_cortada_nao_vai_para_o_campo_errado(self):
+        r = subprocess.run([sys.executable, str(self.base / "motor/fde.py"), "action", "add", "t", "--o", "reuniao"], capture_output=True, env=self.env)
+        self.assertEqual(r.returncode, 2)
+
     def test_mascarar_e_aceitar(self):
         cpf = "529.982.247-25"
         recusa = self.fde("squad", "run", "t", cpf, ok=False)

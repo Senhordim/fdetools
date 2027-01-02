@@ -194,18 +194,30 @@ OPCOES_ANTIGAS = {
 }
 
 
-def nomes_novos(args):
-    """Troca os nomes antigos pelos atuais. Textos da pessoa não mudam: só o comando, o subcomando e as opções."""
+def _opcoes_de(parser, args):
+    """As opções que o comando escolhido aceita."""
+    for a in args[:2]:
+        filhos = next((x.choices for x in parser._actions if isinstance(x, argparse._SubParsersAction)), {})
+        if a not in filhos:
+            break
+        parser = filhos[a]
+    return parser._option_string_actions
+
+
+def nomes_novos(args, parser):
+    """Troca os nomes antigos pelos atuais. Textos da pessoa não mudam: só o comando, o subcomando e as opções dele."""
     args = list(args)
     if args:
         args[0] = COMANDOS_ANTIGOS.get(args[0], args[0])
     if len(args) > 1:
         args[1] = SUBCOMANDOS_ANTIGOS.get(args[0], {}).get(args[1], args[1])
+    aceitas = _opcoes_de(parser, args)
     for i, a in enumerate(args):
         if a == "--":
             break
         nome, igual, valor = a.partition("=")
-        args[i] = OPCOES_ANTIGAS.get(nome, nome) + igual + valor
+        if OPCOES_ANTIGAS.get(nome) in aceitas:
+            args[i] = OPCOES_ANTIGAS[nome] + igual + valor
     return args
 
 
@@ -214,7 +226,7 @@ def montar_parser():
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     def comando(pai, nome, func, ajuda, *args):
-        c = pai.add_parser(nome, help=ajuda)
+        c = pai.add_parser(nome, help=ajuda, allow_abbrev=False)
         for opcao, destino in args:
             opcional = {"dest": destino} if opcao.startswith("-") else {}
             c.add_argument(opcao if opcional else destino, metavar=opcao.strip("-").upper() if opcional else opcao, **opcional)
@@ -236,7 +248,8 @@ def montar_parser():
 
 
 if __name__ == "__main__":
-    args = montar_parser().parse_args(nomes_novos(sys.argv[1:]))
+    parser = montar_parser()
+    args = parser.parse_args(nomes_novos(sys.argv[1:], parser))
     try:
         garantir_registros()
         args.func(args)

@@ -172,8 +172,10 @@ class TestEmIngles(ComWorkspace):
 
     def test_trava(self):
         self.assertEqual(self.guarda("Bash", command="git push"), "ask")
-        (self.base / "motor/en.json").write_text("{quebrado")
-        self.assertEqual(self.guarda("Bash", command="git push"), "ask")
+        for ruim in ("{quebrado", "", "[]", "null", "3", '{"motor": null}', '{"motor": []}', '{"motor": {"altera o GitHub": 3}}'):
+            (self.base / "motor/en.json").write_text(ruim)
+            for c in ("git push", "gh pr create", ".fdetools/fde squad approve"):
+                self.assertEqual(self.guarda("Bash", command=c), "ask", ruim)
         self.assertIsNone(self.guarda("Bash", command="ls"))
 
     def test_manifesto_ausente_ou_ilegivel_vale_portugues(self):
@@ -182,6 +184,16 @@ class TestEmIngles(ComWorkspace):
             m.unlink(missing_ok=True) if conteudo is None else m.write_text(conteudo)
             self.assertIn("ações abertas", self.fde("summary"))
             self.assertEqual(self.guarda("Bash", command="git push"), "ask")
+
+
+class TestConstrucaoEmIngles(ComWorkspace):
+    IDIOMA = "en"
+
+    def test_pedido_ao_programador(self):
+        self.importar_motor()
+        t = lambda titulo, s: {"titulo": titulo, "situacao": s}
+        b = t("B", "pendente")
+        self.assertEqual(self.construcao._lista([t("A", "pronta"), b, t("C", "pendente")], b), "1. A (done)\n2. B (this one)\n3. C")
 
 
 class TestBoardNosDoisIdiomas(ComWorkspace):

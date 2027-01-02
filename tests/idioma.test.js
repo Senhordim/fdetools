@@ -111,6 +111,48 @@ test('squad antiga que a pessoa alterou fica inteira', (t) => {
   assert.ok(existe(d, '.fdetools/squads/incidente/squad.json'));
 });
 
+test('trocar de idioma não troca uma squad que a pessoa alterou', (t) => {
+  const d = pasta(t); rodar(d, ['init']);
+  const s = '.fdetools/squads/discovery/';
+  const antes = ler(d, `${s}squad.json`);
+  escrever(d, `${s}passos/escopo.md`, 'do meu jeito');
+  for (let i = 0; i < 2; i++) { // a segunda vez não pode desfazer a proteção
+    const r = rodar(d, ['update', '--lang', 'en']);
+    assert.match(r.texto, /squads\/discovery\//);
+    assert.equal(ler(d, `${s}squad.json`), antes);
+    assert.equal(ler(d, `${s}passos/escopo.md`), 'do meu jeito');
+    assert.ok(!existe(d, `${s}passos/scope.md`)); assert.ok(!existe(d, `${s}squad.json.novo`));
+  }
+  assert.ok(existe(d, '.fdetools/squads/incident/passos/records.md')); // as outras trocaram
+  rodar(d, ['remove']);
+  assert.deepEqual(fs.readdirSync(path.join(d, s, 'passos')), ['escopo.md']);
+});
+
+test('squad que a pessoa apagou não é dada como alterada', (t) => {
+  const d = pasta(t); antiga(d);
+  fs.rmSync(path.join(d, '.fdetools/squads/entrega'), { recursive: true });
+  fs.rmSync(path.join(d, '.fdetools/squads/incidente/passos/critica.md'));
+  const r = rodar(d, ['update']);
+  assert.doesNotMatch(r.texto, /entrega|incidente/);
+  assert.ok(!existe(d, '.fdetools/squads/incidente'));
+});
+
+test('update limpa o .novo do que saiu e o hook antigo que ficou fora do manifesto', (t) => {
+  const d = pasta(t); antiga(d);
+  escrever(d, '.claude/skills/fde-dia/SKILL.md.novo', 'x');
+  const m = lerJson(d, MANIFESTO); m.config = {}; escrever(d, MANIFESTO, m);
+  rodar(d, ['update']);
+  assert.ok(!existe(d, '.claude/skills/fde-dia'));
+  assert.equal(lerJson(d, '.claude/settings.local.json').hooks.SessionStart.length, 1);
+});
+
+test('idioma ilegível no manifesto vale português', (t) => {
+  const d = pasta(t); rodar(d, ['init']);
+  const m = lerJson(d, MANIFESTO); m.idioma = 3; escrever(d, MANIFESTO, m);
+  assert.equal(rodar(d, ['update']).codigo, 0);
+  assert.equal(idioma(d), 'pt-BR');
+});
+
 test('squad da pessoa com um nome que agora é nosso não é tocada', (t) => {
   const d = pasta(t); antiga(d);
   escrever(d, '.fdetools/squads/delivery/squad.json', 'minha');

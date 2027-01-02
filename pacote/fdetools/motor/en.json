@@ -333,7 +333,9 @@
   "cartão": "card number",
   "e-mail": "email",
   "Execução {id} (limite US$ {limite:.2f})": "Run {id} (limit US$ {limite:.2f})",
-  "{nome}: {descricao} (até US$ {limite:g})": "{nome}: {descricao} (up to US$ {limite:g})"
+  "{nome}: {descricao} (até US$ {limite:g})": "{nome}: {descricao} (up to US$ {limite:g})",
+  "(pronta)": "(done)",
+  "(esta)": "(this one)"
  },
  "board": {
   "na fila": "queued",

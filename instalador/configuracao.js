@@ -22,6 +22,11 @@ export const NOSSA = {
   },
 };
 
+/** O hook até a versão 0.2.0. Sai mesmo se não estiver no manifesto: com o novo, as regras seriam lidas duas vezes. */
+export const ANTIGOS = {
+  hooks: { SessionStart: [{ hooks: [{ type: 'command', command: '"$CLAUDE_PROJECT_DIR/.fdetools/fde" sessao 2>&1 || true' }] }] },
+};
+
 /** Acrescenta o que é nosso. `postos` é o que faltava, para depois retirar só isso. */
 export function mesclar(config, nossa = NOSSA) {
   const c = structuredClone(config);

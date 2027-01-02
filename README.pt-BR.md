@@ -276,7 +276,7 @@ Todos começam com `npx github:Senhordim/fdetools`:
 
 Os comandos eram em português. No terminal, os antigos continuam valendo, como `squad rodar` e `--anexo`. Ao rodar `update`, as skills e as squads passam a ter os nomes novos: `/fde-dia` vira `/fde-day` e a squad `incidente` vira `incident`. As execuções abertas continuam.
 
-A instalação que já existia continua em português. Para trocar, rode `update --lang en`. Seus registros não são traduzidos.
+A instalação que já existia continua em português. Para trocar, rode `update --lang en`. Seus registros não são traduzidos, e uma squad que você alterou fica como estava.
 
 ### Squads no terminal
 

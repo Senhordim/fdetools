@@ -440,8 +440,7 @@ class _Construcao:
         tarefa.pop("barrados", None)
         self.p.setdefault("refs_antes", self._refs())  # já existe se a rodada anterior foi interrompida
         self.salvar()
-        lista = "\n".join(f"{i}. {t['titulo']}" + (" (pronta)" if t["situacao"] == "pronta" else " (esta)" if t is tarefa else "")
-                          for i, t in enumerate(self.p["tarefas"], 1))
+        lista = _lista(self.p["tarefas"], tarefa)
         partes = [self.passo["instrucao"].strip(), _descrever(tarefa),
                   tr("# O pedido completo, só para contexto\n\n{entrada}\n\nTarefas do plano:\n{lista}", entrada=self.execucao.estado['entrada'], lista=lista),
                   tr("# Como o motor vai testar\n\n`{testar}`", testar=self.plano['comandos']['testar'])]
@@ -647,6 +646,11 @@ def _ambiente_do_agente():
 def _nova(t):
     return {**{c: t[c] for c in ("titulo", "descricao", "pronto_quando", "arquivos")}, "situacao": "pendente",
             "voltas": 0, "rodada": 0, "critica": None, "resumo": "", "pendencias": [], "commit": None, "alterados": []}
+
+
+def _lista(tarefas, atual):
+    marca = lambda t: " " + tr("(pronta)") if t["situacao"] == "pronta" else " " + tr("(esta)") if t is atual else ""
+    return "\n".join(f"{i}. {t['titulo']}{marca(t)}" for i, t in enumerate(tarefas, 1))
 
 
 def _descrever(t):

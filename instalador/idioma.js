@@ -17,7 +17,7 @@ export const idiomaAtual = () => atual;
 export const usarIdioma = (idioma) => { atual = idioma; };
 
 /** O idioma com a grafia certa, ou undefined se não existe. */
-export const reconhecer = (nome) => IDIOMAS.find((i) => i.toLowerCase() === nome?.toLowerCase());
+export const reconhecer = (nome) => IDIOMAS.find((i) => i.toLowerCase() === String(nome).toLowerCase());
 
 export function t(texto, campos = {}) {
   const base = atual === 'en' ? EM_INGLES[texto] ?? texto : texto;

@@ -3,7 +3,7 @@ name: fde-solution
 description: Desenha a solução técnica para o ambiente do cliente, com alternativas, plano de entrega e volta atrás. Use para "como resolver", arquitetura, integração, desenho de PoC ou plano de implementação.
 ---
 
-1. Leia `projeto.md`, `.fdetools/registros/documentos/escopo.md` e as decisões. Sem métrica de sucesso definida, avise e sugira `/fde-scope`; siga se a pessoa quiser.
+1. Leia `projeto.md`, `.fdetools/registros/documentos/escopo.md` (ou `scope.md`, se o projeto já foi em inglês) e as decisões. Sem métrica de sucesso definida, avise e sugira `/fde-scope`; siga se a pessoa quiser.
 2. Se houver código do cliente, use o `fde-investigador` para levantar como o fluxo funciona hoje e quais convenções seguir.
 3. Apresente duas ou três alternativas reais, incluindo a mais simples, que pode ser configuração ou processo, sem código. Compare tempo até o primeiro uso, risco, operação depois da saída do FDE e reversibilidade. Recomende uma e espere a escolha.
 4. Escreva `.fdetools/registros/documentos/solucao.md`:

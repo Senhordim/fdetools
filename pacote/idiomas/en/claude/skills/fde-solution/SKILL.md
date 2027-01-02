@@ -3,7 +3,7 @@ name: fde-solution
 description: Designs the technical solution for the client's environment, with options, a delivery plan and a rollback. Use for "how do we solve this", architecture, integration, PoC design or an implementation plan.
 ---
 
-1. Read `projeto.md`, `.fdetools/registros/documentos/scope.md` and the decisions. If no success metric is defined, say so and suggest `/fde-scope`; go on if the person wants to.
+1. Read `projeto.md`, `.fdetools/registros/documentos/scope.md` (or `escopo.md`, in a project that used to be in Portuguese) and the decisions. If no success metric is defined, say so and suggest `/fde-scope`; go on if the person wants to.
 2. If there is client code, use `fde-investigador` to find out how the flow works today and which conventions to follow.
 3. Present two or three real options, including the simplest, which may be configuration or process, with no code. Compare time to first use, risk, operation after the FDE leaves and reversibility. Recommend one and wait for the choice.
 4. Write `.fdetools/registros/documentos/solution.md`:

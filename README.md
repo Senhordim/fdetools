@@ -287,7 +287,7 @@ They all start with `npx github:Senhordim/fdetools`:
 
 The commands used to be in Portuguese. In the terminal, the old ones still work, such as `squad rodar` and `--anexo`. When you run `update`, skills and squads get their new names: `/fde-dia` becomes `/fde-day` and the `incidente` squad becomes `incident`. Open runs continue.
 
-An existing installation stays in Portuguese. To switch it, run `update --lang en`. Your records are not translated.
+An existing installation stays in Portuguese. To switch it, run `update --lang en`. Your records are not translated, and a squad you customized stays as it was.
 
 ### Squads in the terminal
 

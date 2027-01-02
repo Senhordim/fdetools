@@ -24,10 +24,13 @@ def _idioma():
 
 
 def _catalogo():
-    """Sem o arquivo, as mensagens saem em português: um erro aqui desligaria a trava da conversa."""
+    """Sem um arquivo correto, as mensagens saem em português: um erro aqui desligaria a trava da conversa."""
+    if IDIOMA != "en":
+        return {}
     try:
-        return json.loads(Path(__file__).with_name("en.json").read_text(encoding="utf-8")) if IDIOMA == "en" else {}
-    except (OSError, ValueError):
+        partes = json.loads(Path(__file__).with_name("en.json").read_text(encoding="utf-8"))
+        return {p: {k: v for k, v in partes[p].items() if isinstance(v, str)} for p in ("motor", "board")}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
         return {}
 
 

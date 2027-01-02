@@ -26,5 +26,6 @@
   "\nSe não precisar mais dos registros, apague a pasta .fdetools.": "\nIf you no longer need the records, delete the .fdetools folder.",
   "fdetools atualizado: {antes} → {depois}": "fdetools updated: {antes} → {depois}",
   "Você alterou estes arquivos, então a versão nova ficou ao lado. Compare e junte o que quiser:": "You changed these files, so the new version was saved next to them. Compare and merge what you want:",
-  "Saíram do fdetools, mas você os alterou; ficaram onde estão:": "No longer part of fdetools, but you changed them, so they were left in place:"
+  "Saíram do fdetools, mas você os alterou; ficaram onde estão:": "No longer part of fdetools, but you changed them, so they were left in place:",
+  "Você alterou estas squads, então elas ficaram como estavam, sem a versão nova:": "You changed these squads, so they were left as they were, without the new version:"
 }
