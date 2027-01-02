@@ -23,6 +23,10 @@ a confirmar
 - **Ambientes:** a confirmar
 - **Restrições de segurança e dados:** a confirmar
 
+<!-- Acesso: aprovado, pendente, negado ou a confirmar. Desde: data do pedido ou da resposta, AAAA-MM-DD. -->
+| Sistema | Para que serve | Dono | Acesso | Desde | Dados pessoais |
+|---|---|---|---|---|---|
+
 ## Riscos
 | Risco | Impacto | Mitigação | Dono |
 |---|---|---|---|

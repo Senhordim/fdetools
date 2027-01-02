@@ -14,6 +14,7 @@ Leia `projeto.md`, `decisoes.md`, `.fdetools/fde resumo` e a última nota. Entre
    - **Decisões:** só o que foi de fato decidido, com quem decidiu e o motivo. "Seria bom" e "vamos ver" não são decisões.
    - **Ações:** verbo, dono e prazo. Sem dono ou prazo dito, marque "a confirmar" e não deduza. Converta "sexta" em data a partir do dia da reunião.
    - **Riscos e mudanças de escopo:** principalmente pedidos novos ditos de passagem.
+   - **Acessos:** pedidos, liberados ou negados, para a tabela de sistemas de `projeto.md`.
    - **Contradições** com `decisoes.md` ou `projeto.md`.
 3. Mostre a lista e peça correções. A transcrição erra nomes e números; destaque os que parecerem suspeitos.
 4. Depois do ok, grave a nota em `.fdetools/registros/reunioes/AAAA-MM-DD-assunto.md`, registre ações e decisões pelo CLI com `--origem` apontando para a nota e atualize `projeto.md`. Prazo a confirmar fica sem `--prazo`.

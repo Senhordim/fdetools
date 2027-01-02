@@ -9,6 +9,6 @@ Seções:
 6. **Decisões** que parecem estranhas e o motivo
 7. **Pendências, dívidas e riscos**
 8. **Pessoas** e assuntos
-9. **Lista da passagem:** acessos a transferir, sessão de acompanhamento, revogação dos acessos do FDE
+9. **Lista da passagem:** acessos a transferir, sessão de acompanhamento, revogação dos acessos do FDE, sistema por sistema
 
 Onde faltar informação, escreva "a confirmar" e quem pode responder.

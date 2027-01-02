@@ -282,6 +282,8 @@ Todos começam com `.fdetools/fde squad`:
 | `cancelar` | Encerra a execução e mantém os arquivos |
 | `validar <squad>` | Confere a definição de uma squad |
 
+`rodar`, `aprovar`, `rejeitar` e `continuar` também aceitam `--mascarar` ou `--aceitar-sensiveis`, para quando houver [dados sensíveis](#dados-sensíveis).
+
 Com mais de uma execução aberta, informe o id mostrado ao começar: `.fdetools/fde squad status <id>`.
 
 O board é um comando à parte: `.fdetools/fde board`. Aceita `--porta N` e `--sem-abrir`, que só mostra o endereço.
@@ -289,11 +291,19 @@ O board é um comando à parte: `.fdetools/fde board`. Aceita `--porta N` e `--s
 ### Ações e decisões
 
 ```bash
-.fdetools/fde resumo
+.fdetools/fde resumo   # ações por prazo e acessos pendentes
 .fdetools/fde acao add "Enviar o contrato" --dono Ana --prazo 2027-01-15
 .fdetools/fde acao feita A-001
 .fdetools/fde decisao "Usar a API existente" --motivo "Evita um serviço novo" --quem "Ana"
 ```
+
+O resumo também cobra os acessos que você ainda espera do cliente. Eles vêm da tabela de sistemas em `.fdetools/registros/projeto.md`, que o `/fde-inicio` ajuda a preencher:
+
+| Sistema | Para que serve | Dono | Acesso | Desde | Dados pessoais |
+|---|---|---|---|---|---|
+| API de pedidos | Situação das entregas | Ana | pendente | 2027-01-05 | sim |
+
+`Acesso` pode ser `aprovado`, `pendente`, `negado` ou `a confirmar`.
 
 ### Onde fica cada coisa
 
@@ -318,6 +328,30 @@ O board é um comando à parte: `.fdetools/fde board`. Aceita `--porta N` e `--s
 - O board só responde na sua máquina, em `127.0.0.1`, e não carrega nada da internet.
 - Não coloque senhas nem tokens nos pedidos, anexos ou registros.
 
+### Dados sensíveis
+
+Antes de enviar um pedido, uma resposta ou um anexo, o motor procura chaves de serviços conhecidos, chaves privadas, senhas em URL, CPF e cartão. Se achar, para e mostra o tipo e a linha, nunca o valor:
+
+```text
+Erro: há dados sensíveis, e nada foi enviado.
+  app.log, linha 12: chave da AWS
+  app.log, linhas 12, 40 e mais 31: CPF
+```
+
+| Para seguir | O que acontece |
+|---|---|
+| `--mascarar` | Troca os valores, e também os e-mails, por marcadores como `[CPF-1]`. O mesmo cliente mantém o mesmo marcador naquele comando. O arquivo original não muda |
+| `--aceitar-sensiveis` | Envia como está. Na conversa, o Claude precisa da sua confirmação |
+
+Na `construcao`, uma chave no código novo devolve a tarefa antes do commit. CPF e cartão só geram um aviso no relatório, porque testes costumam usar números fictícios. Se um documento à espera da sua aprovação tiver algum desses dados, a squad avisa.
+
+**O detector reduz enganos, mas não garante que um texto está limpo.** Ele não confere:
+
+- o que você cola direto na conversa, que já foi enviado ao modelo;
+- os arquivos do projeto que os agentes leem;
+- PDF, planilha, imagem e arquivo compactado, que passam com um aviso;
+- nomes, endereços, telefones, senhas soltas e CPF sem pontuação longe da palavra "cpf".
+
 ### O que os agentes podem fazer
 
 | Quem | Permissões |
@@ -340,6 +374,7 @@ A trava da conversa também impede que o Claude altere as execuções e pede a s
 | A squad parou pelo limite de custo | `.fdetools/fde squad continuar --limite 15`, com o novo total |
 | "Os testes já falham antes de qualquer mudança" | Eles rodam sem rede e sem credenciais. Se dependem disso, comece de novo e diga no pedido quais testes rodar. Se é defeito, corrija antes ou use `--orientacao` para que o conserto seja a primeira tarefa |
 | "O isolamento de comandos não funciona aqui" | O sistema recusou o isolamento, o que é comum dentro de contêineres. Rode direto na máquina |
+| "Há dados sensíveis, e nada foi enviado" | Repita com `--mascarar` ou retire os dados. Veja [Dados sensíveis](#dados-sensíveis) |
 | A construção não viu uma mudança sua | Ela parte do último commit. Faça o commit e comece de novo |
 | Apareceram arquivos `.novo` depois de atualizar | Você tinha alterado os originais. Compare, junte o que quiser e apague os `.novo` |
 

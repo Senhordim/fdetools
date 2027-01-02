@@ -6,6 +6,7 @@ O documento:
 3. **Ações abertas**, com dono e prazo como estão registrados
 4. **Riscos e dívidas** conhecidos
 5. **Pessoas:** quem procurar para cada assunto. Só papel e responsabilidade, sem avaliações pessoais
-6. **Contradições** entre registros
+6. **Sistemas e acessos** da tabela de `projeto.md`: dono de cada um, se há dados pessoais, e quais acessos o FDE tem e precisam ser transferidos ou revogados
+7. **Contradições** entre registros
 
 Separe o que é interno do FDE e não deve ir para o documento final; liste isso em `pendencias`.

@@ -12,7 +12,7 @@ O teste: alguém que nunca viu o projeto consegue operá-lo numa segunda-feira d
    - Mapa: sistemas, repositórios, ambientes, integrações
    - Operação: subir, publicar, voltar atrás, verificar saúde. Comandos exatos
    - Quando quebrar: sintoma, verificação, ação, a quem escalar
-   - Acessos: o que é preciso e quem concede, sem valores
+   - Acessos: o que é preciso e quem concede, sem valores. Parta da tabela de sistemas de `projeto.md`
    - Decisões que parecem estranhas e por que foram tomadas
    - Pendências, dívidas e riscos conhecidos
    - Pessoas e quem procurar para cada assunto

@@ -77,5 +77,46 @@ class TestRegistros(ComWorkspace):
         self.assertEqual(posicoes, sorted(posicoes))
 
 
+class TestAcessos(ComWorkspace):
+    CABECALHO = "| Sistema | Para que serve | Dono | Acesso | Desde | Dados pessoais |\n|---|---|---|---|---|---|\n"
+
+    def resumo(self, linhas, cabecalho=CABECALHO):
+        (self.registros / "projeto.md").write_text(f"# Projeto\n\n## Ambiente\n\n{cabecalho}{linhas}\n\n## Riscos\n| Risco | Dono |\n|---|---|\n| x | y |\n")
+        return self.fde("resumo", "--hoje", "2027-01-17")
+
+    def test_modelo_traz_a_tabela_vazia_e_nada_pendente(self):
+        self.assertIn(self.CABECALHO, (self.registros / "projeto.md").read_text())
+        s = self.fde("resumo")
+        self.assertNotIn("ACESSOS", s); self.assertNotIn("ATENÇÃO", s)
+
+    def test_mostra_so_os_pendentes_do_mais_antigo_ao_mais_novo(self):
+        s = self.resumo("| CRM | Clientes | Bia | Pendente | 2027-01-16 | sim |\n| API | Entregas | Ana | pendente | 2027-01-05 | sim |\n"
+                        "| Banco | x | Ana | aprovado | 2027-01-02 | sim |\n| Fila | x | | a confirmar | | |\n| ERP | x | | pendente | - | |")
+        self.assertIn("ACESSOS PENDENTES\n  API  [Ana] há 12 dias\n  CRM  [Bia] há 1 dia\n  ERP  [dono a confirmar] sem data", s)
+        for nome in ("Banco", "Fila", "ATENÇÃO"):
+            self.assertNotIn(nome, s)
+        self.assertIn("ACESSOS PENDENTES", self.fde("sessao"))
+
+    def test_linha_fora_do_formato_vira_aviso(self):
+        s = self.resumo("| API | x | Ana | talvez | 2027-01-05 | sim |\n| CRM | x | Ana | pendente | ontem | sim |\n| ERP | pendente |")
+        self.assertIn("projeto.md", s)
+        for nome in ("| API |", "| CRM |", "| ERP |"):
+            self.assertIn(nome, s)
+        self.assertNotIn("ACESSOS PENDENTES", s)
+
+    def test_projeto_antigo_sem_a_tabela(self):
+        self.assertNotIn("ACESSOS", self.resumo("", cabecalho=""))
+
+    def test_colunas_em_outra_ordem_ou_com_outras_a_mais(self):
+        s = self.resumo("| pendente | Ana | API \\| v2 | nota |", "| **Acesso** | Dono | Sistema | Notas |\n|:--|---|---|---|\n")
+        self.assertIn("API | v2  [Ana] sem data", s)
+
+    def test_celulas_vazias_sem_espaco(self):
+        self.assertIn("API  [dono a confirmar] sem data", self.resumo("|API|||pendente|||"))
+
+    def test_data_no_futuro(self):
+        self.assertIn("API  [Ana] desde 2027-02-01", self.resumo("| API | x | Ana | pendente | 2027-02-01 | |"))
+
+
 if __name__ == "__main__":
     unittest.main()

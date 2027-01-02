@@ -12,6 +12,9 @@ from nucleo import BASE, REGISTROS, Erro, garantir_registros, limpar, validar_da
 ACAO = re.compile(r"^- \[( |x)\] (A-\d+) \| (.*?) \| (.*?) \| (.*?) \| (.*)$")
 
 
+ACESSOS = {"aprovado", "pendente", "negado", "a confirmar"}
+
+
 def ler_acoes():
     """Devolve (ações, linhas de checklist que não seguem o formato)."""
     acoes, ilegiveis = [], []
@@ -31,6 +34,43 @@ def ler_acoes():
     return acoes, ilegiveis
 
 
+def _celulas(linha):
+    return [c.replace("\\|", "|").strip() for c in re.split(r"(?<!\\)\|", re.sub(r"^\||(?<!\\)\|$", "", linha.strip()))]
+
+
+def ler_acessos():
+    """Devolve (sistemas da tabela de projeto.md, linhas fora do formato). As colunas são achadas pelo nome."""
+    sistemas, ilegiveis, colunas = [], [], None
+    for linha in (REGISTROS / "projeto.md").read_text(encoding="utf-8").splitlines():
+        if not linha.lstrip().startswith("|"):
+            colunas = None
+            continue
+        celulas = _celulas(linha)
+        if colunas is None:
+            colunas = [c.strip("*_ ").lower() for c in celulas]
+            continue
+        if not {"sistema", "acesso"} <= set(colunas) or not "".join(celulas).strip(":- "):
+            continue
+        x = dict(zip(colunas, celulas))
+        desde = x.get("desde", "").lower()
+        try:
+            x["desde"] = None if desde in ("", "-", "a confirmar") else validar_data(desde)
+        except Erro:
+            x["desde"] = ""
+        x["acesso"] = x.get("acesso", "").lower() or "a confirmar"
+        if len(celulas) != len(colunas) or x["acesso"] not in ACESSOS or x["desde"] == "" or not x["sistema"]:
+            ilegiveis.append(linha)
+        else:
+            sistemas.append(x)
+    return sistemas, ilegiveis
+
+
+def mostrar_acesso(x, hoje):
+    dias = (hoje - x["desde"]).days if x["desde"] else None
+    espera = "sem data" if dias is None else f"desde {x['desde']}" if dias < 0 else f"há {dias} dia{'' if dias == 1 else 's'}"
+    return f"  {x['sistema']}  [{x.get('dono') or 'dono a confirmar'}] {espera}"
+
+
 def proximo_id(arquivo, letra):
     usados = [int(n) for n in re.findall(rf"\b{letra}-(\d+)\b", arquivo.read_text(encoding="utf-8"))]
     return f"{letra}-{max(usados, default=0) + 1:03d}"
@@ -47,9 +87,9 @@ def mostrar(a):
     return f"  {a['id']}  {prazo}  [{a['dono']}] {a['texto']}{origem}"
 
 
-def avisar_ilegiveis(linhas):
+def avisar_ilegiveis(linhas, arquivo="acoes.md"):
     if linhas:
-        print("\nATENÇÃO: linhas de acoes.md fora do formato (não entram nas contas):")
+        print(f"\nATENÇÃO: linhas de {arquivo} fora do formato (não entram nas contas):")
         print("\n".join(f"  {l}" for l in linhas))
 
 
@@ -112,7 +152,13 @@ def cmd_resumo(a):
         if itens:
             print(f"\n{titulo}")
             print("\n".join(mostrar(x) for x in itens))
+    sistemas, fora = ler_acessos()
+    pendentes = sorted((x for x in sistemas if x["acesso"] == "pendente"), key=lambda x: x["desde"] or date.max)
+    if pendentes:
+        print("\nACESSOS PENDENTES")
+        print("\n".join(mostrar_acesso(x, hoje) for x in pendentes))
     avisar_ilegiveis(ilegiveis)
+    avisar_ilegiveis(fora, "projeto.md")
 
 
 def cmd_sessao(a):
@@ -141,7 +187,7 @@ def montar_parser():
         c.set_defaults(func=func)
         return c
 
-    comando(sub, "resumo", cmd_resumo, "ações abertas, por prazo", "--hoje")
+    comando(sub, "resumo", cmd_resumo, "ações abertas, por prazo, e acessos pendentes", "--hoje")
     comando(sub, "decisao", cmd_decisao, "registra uma decisão", "texto", "--motivo", "--quem", "--origem")
     comando(sub, "sessao", cmd_sessao, "regras e situação, para o início da conversa")
     comando(sub, "board", cmd_board, "mostra os agentes trabalhando, no navegador", "--porta").add_argument(

@@ -11,6 +11,8 @@ Comece por `.fdetools/fde squad lista` e `.fdetools/fde squad status`. Se houver
 
 1. Escolha a squad com a pessoa. Tarefa pequena não precisa de squad: indique a skill (`/fde-escopo`, `/fde-diagnostico`, `/fde-handoff`).
 2. Junte a entrada: o pedido nas palavras da pessoa e o que ela já sabe. Logs e outros arquivos vão com `--anexo`. Não coloque segredos.
+
+   Se o comando recusar por **dados sensíveis**, nada foi enviado. Diga o que ele achou e sugira `--mascarar`, que troca os valores por marcadores como `[CPF-1]` e não muda o arquivo original. Só use `--aceitar-sensiveis` se a pessoa pedir, sabendo que o valor irá para o modelo. Vale também para `aprovar`, `rejeitar` e `continuar`.
 3. Diga o limite de custo da squad e rode com o ok: o comando abaixo. Leva minutos, então rode em segundo plano e avise quando parar.
 
    ```bash
@@ -32,12 +34,15 @@ Comece por `.fdetools/fde squad lista` e `.fdetools/fde squad status`. Se houver
 
 Falha ou limite de custo: explique o que houve e pergunte antes de continuar ou de aumentar o limite.
 
+Se a saída disser **atenção** em um documento, conte à pessoa antes de ela aprovar: há um dado sensível nele.
+
 ## Delegar código: `construcao`
 
 Junte o pedido e como a pessoa saberá que ficou pronto. Se houver escopo ou solução aprovados, diga na entrada. A squad parte do último commit: avise se houver mudanças não commitadas que importam. Os commits saem sem assinatura e sem rodar os hooks do repositório.
 
 - **Aprovar o plano:** mostre as tarefas e os comandos exatos que o motor vai rodar. É a única parada antes de o código ficar pronto.
 - **Parou por falha:** explique a causa e proponha um recado. Com o ok, use `continuar --orientacao -`, com `<<'FIM'`.
+- **Parou por dados sensíveis:** o código novo parece ter uma chave ou senha. Mostre o arquivo e a linha. Se for falso alarme, `continuar --aceitar-sensiveis` libera só o que foi apontado; a decisão é da pessoa.
 - **Receber:** resuma o que mudou, o que o revisor apontou e o que testar à mão. Se faltar algo, `rejeitar --motivo -` cria uma tarefa de correção.
 - **Depois de receber:** a branch `fde/...` fica no repositório. Ofereça push e PR. Só faça com o ok, e escreva o PR sem citar o fdetools nem os registros.
 

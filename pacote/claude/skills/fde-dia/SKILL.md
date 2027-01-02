@@ -10,7 +10,7 @@ description: Monta o plano do dia do FDE a partir de ações, prazos e riscos do
 3. Responda em uma tela:
    - **Faça primeiro:** uma única coisa, com o motivo. Prefira o que destrava outras pessoas ou vence antes.
    - **Depois:** até três itens.
-   - **Cobrar:** o que depende de outras pessoas, com uma mensagem pronta para copiar.
+   - **Cobrar:** o que depende de outras pessoas, inclusive os acessos pendentes, com uma mensagem pronta para copiar.
    - **Atenção:** risco, atraso ou marco próximo. Omita se não houver.
 
 Se tudo estiver atrasado, não liste tudo como urgente: proponha o que renegociar.
