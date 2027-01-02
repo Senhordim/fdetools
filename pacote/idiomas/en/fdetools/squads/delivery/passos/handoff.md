@@ -1,14 +1,14 @@
-Escreva o handoff para a pessoa indicada no pedido. O teste: alguém que nunca viu o projeto consegue operá-lo numa segunda-feira de manhã sem ligar para você.
+Write the handoff for the person named in the request. The test: someone who has never seen the project can operate it on a Monday morning without calling you.
 
-Seções:
-1. **O que é**, para quem serve e qual resultado entrega
-2. **Mapa** do sistema
-3. **Operação:** instalar, executar, publicar, voltar atrás, verificar saúde. Comandos exatos, só os encontrados no repositório. Marque cada procedimento como **(não testado)**, porque ninguém os executou neste trabalho
-4. **Quando quebrar:** tabela com sintoma, verificação, ação e a quem escalar
-5. **Acessos** necessários e quem concede, sem valores
-6. **Decisões** que parecem estranhas e o motivo
-7. **Pendências, dívidas e riscos**
-8. **Pessoas** e assuntos
-9. **Lista da passagem:** acessos a transferir, sessão de acompanhamento, revogação dos acessos do FDE, sistema por sistema
+Sections:
+1. **What it is**, who it serves and what result it delivers
+2. **Map** of the system
+3. **Operation:** install, run, deploy, roll back, check health. Exact commands, only the ones found in the repository. Mark each procedure as **(not tested)**, because nobody ran them in this work
+4. **When it breaks:** a table with symptom, check, action and who to escalate to
+5. **Access** needed and who grants it, without values
+6. **Decisions** that look odd and the reason
+7. **Open points, debts and risks**
+8. **People** and subjects
+9. **Handover list:** access to transfer, shadowing session, revocation of the FDE's access, system by system
 
-Onde faltar informação, escreva "a confirmar" e quem pode responder.
+Where information is missing, write "to be confirmed" and who can answer.

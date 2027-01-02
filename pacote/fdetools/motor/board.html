@@ -83,11 +83,18 @@ code { font: 13px/1.5 ui-monospace, Menlo, monospace; overflow-wrap: anywhere; }
 <body>
 <main>
   <div id="conexao" role="alert"></div>
-  <div id="tela"><p class="fraco">Carregando…</p></div>
+  <div id="tela"></div>
 </main>
-<noscript>O board precisa de JavaScript.</noscript>
+<noscript>The board needs JavaScript. / O board precisa de JavaScript.</noscript>
 <script>
 'use strict';
+const TEXTOS = /*TEXTOS*/{};  // português para o idioma do projeto; o servidor preenche
+const INGLES = document.documentElement.lang === 'en';
+/** O texto no idioma do projeto, com os {campos} trocados pelos valores. */
+const t = (texto, campos = {}) => (TEXTOS[texto] ?? texto).replace(/\{(\w+)\}/g, (tudo, c) => campos[c] ?? tudo);
+/** O mesmo, quando um {campo} é um elemento da página. */
+const partes = (texto, campos) => t(texto).split(/\{(\w+)\}/).map((p, i) => (i % 2 ? campos[p] : p));
+
 const PASSO = {
   pendente: ['○', 'na fila'], rodando: ['●', 'trabalhando'], concluido: ['✓', 'pronto'],
   pulado: ['–', 'pulado'], esperando: ['⏸', 'parado aqui'], interrompido: ['✗', 'interrompido'],
@@ -109,6 +116,9 @@ const FASE = {
   preparando: 'preparando a cópia isolada', conferindo: 'conferindo os testes que já existem',
   programando: 'programando', testando: 'rodando os testes', revisando: 'revisando',
 };
+const MARCA = {
+  pronta: ['✓', 'pronta'], rodando: ['●', 'em andamento'], pendente: ['○', 'na fila'],
+};
 const tela = document.getElementById('tela');
 const conexao = document.getElementById('conexao');
 let execucao = null;   // a escolhida no seletor; sem escolha, o servidor decide
@@ -127,7 +137,7 @@ function el(nome, atributos = {}, ...filhos) {
   return e;
 }
 
-const dolar = (v) => 'US$ ' + v.toFixed(2).replace('.', ',');
+const dolar = (v) => 'US$ ' + (INGLES ? v.toFixed(2) : v.toFixed(2).replace('.', ','));
 
 function duracao(segundos) {
   const s = Math.max(0, Math.floor(segundos));
@@ -153,62 +163,62 @@ function estadoDoPasso(p) {
   const [simbolo, nome] = PASSO[p.situacao] ?? ['?', p.situacao];
   if (p.situacao === 'rodando') {
     return [el('span', { class: 'pulso', style: 'display:inline-block', 'aria-hidden': 'true' }, simbolo), ' ',
-      p.fase ? FASE[p.fase.nome] ?? p.fase.nome : nome, ', há ', relogio(p.fase ? p.fase.inicio : p.inicio)];
+      partes('{estado}, há {tempo}', { estado: t(p.fase ? FASE[p.fase.nome] ?? p.fase.nome : nome), tempo: relogio(p.fase ? p.fase.inicio : p.inicio) })].flat();
   }
-  const tempo = p.situacao === 'concluido' && p.inicio && p.fim && p.agente ? ` em ${duracao(p.fim - p.inicio)}` : '';
-  return [`${simbolo} ${nome}${tempo}`];
+  const medido = p.situacao === 'concluido' && p.inicio && p.fim && p.agente;
+  return [`${simbolo} ${medido ? t('{estado} em {tempo}', { estado: t(nome), tempo: duracao(p.fim - p.inicio) }) : t(nome)}`];
 }
 
 function cartao(p, aberto) {
-  const prontas = p.tarefas.filter((t) => t.situacao === 'pronta').length;
+  const prontas = p.tarefas.filter((x) => x.situacao === 'pronta').length;
   return el('button', { type: 'button', class: `passo ${p.situacao}`, 'data-foco': `passo-${p.id}`,
     'aria-pressed': String(p.id === aberto), onclick: () => { escolhido = p.id; desenhar(); } },
   el('strong', {}, p.id),
-  el('span', { class: 'agente' }, p.agente ?? 'sua decisão'),
+  el('span', { class: 'agente' }, p.agente ?? t('sua decisão')),
   el('span', { class: 'estado' }, estadoDoPasso(p)),
-  p.tarefas.length > 0 && el('span', { class: 'agente' }, `${prontas} de ${p.tarefas.length} tarefas prontas`),
+  p.tarefas.length > 0 && el('span', { class: 'agente' }, t('{prontas} de {total} tarefas prontas', { prontas, total: p.tarefas.length })),
   p.custo > 0 && el('span', { class: 'agente' }, dolar(p.custo)));
 }
 
 function equipe(p) {
   const fase = p.fase?.nome;
   const linha = (nome, ativo) => el('li', { class: ativo ? 'rodando estado' : '' }, el('span', {}, nome),
-    ativo ? el('span', {}, `● ${FASE[fase]}, há `, relogio(p.fase.inicio)) : el('span', { class: 'fraco' }, '○ esperando'));
-  return [el('h3', {}, 'Quem está na tarefa'), el('ul', { class: 'equipe' },
+    ativo ? el('span', {}, '● ', partes('{estado}, há {tempo}', { estado: t(FASE[fase]), tempo: relogio(p.fase.inicio) }))
+      : el('span', { class: 'fraco' }, `○ ${t('esperando')}`));
+  return [el('h3', {}, t('Quem está na tarefa')), el('ul', { class: 'equipe' },
     linha(p.agente, fase === 'programando'),
-    linha('motor', ['preparando', 'conferindo', 'testando'].includes(fase)),
+    linha(t('motor'), ['preparando', 'conferindo', 'testando'].includes(fase)),
     linha(p.revisor, fase === 'revisando'))];
 }
 
 function detalhe(p) {
   const lista = (titulo, itens) => itens.length > 0 && [el('h3', {}, titulo), el('ul', {}, itens.map((i) => el('li', { class: 'texto' }, i)))];
-  const texto = (titulo, t) => t && [el('h3', {}, titulo), el('p', { class: 'texto' }, t)];
-  const antes = p.anterior ? ' da versão anterior' : '';
-  const marca = { pronta: '✓', rodando: '●', pendente: '○' };
-  const nome = { pronta: 'pronta', rodando: 'em andamento', pendente: 'na fila' };
-  return el('section', { class: 'detalhe', 'aria-label': `Detalhes de ${p.id}` },
+  const texto = (titulo, corpo) => corpo && [el('h3', {}, titulo), el('p', { class: 'texto' }, corpo)];
+  return el('section', { class: 'detalhe', 'aria-label': t('Detalhes de {passo}', { passo: p.id }) },
     el('h2', {}, p.id),
-    el('p', { class: 'fraco' }, p.agente ?? 'Decisão sua', p.revisa && `, revisa ${p.revisa}`,
-      p.depende.length > 0 && `. Depende de: ${p.depende.join(', ')}`),
-    texto('Pergunta', p.checkpoint),
+    el('p', { class: 'fraco' }, p.agente ?? t('Decisão sua'), p.revisa && t(', revisa {passo}', { passo: p.revisa }),
+      p.depende.length > 0 && t('. Depende de: {passos}', { passos: p.depende.join(', ') })),
+    texto(t('Pergunta'), p.checkpoint),
     p.fase && equipe(p),
-    p.tarefas.length > 0 && [el('h3', {}, 'Tarefas'), el('ol', {}, p.tarefas.map((t) => el('li', {},
-      `${marca[t.situacao] ?? '?'} ${t.titulo} `,
-      el('span', { class: 'fraco' }, `(${nome[t.situacao] ?? t.situacao}${t.voltas ? `, devolvida ${t.voltas}×` : ''})`))))],
-    texto('Resumo' + antes, p.resumo),
-    lista('Pendências' + antes, p.pendencias),
-    texto(p.voltas ? `Motivo da devolução (${p.voltas}ª)` : 'Motivo da devolução', p.critica),
-    p.documento && [el('h3', {}, 'Documento' + antes), el('code', {}, p.documento)],
+    p.tarefas.length > 0 && [el('h3', {}, t('Tarefas')), el('ol', {}, p.tarefas.map((x) => {
+      const [simbolo, nome] = MARCA[x.situacao] ?? ['?', x.situacao];
+      return el('li', {}, `${simbolo} ${x.titulo} `, el('span', { class: 'fraco' },
+        `(${t(nome)}${x.voltas ? t(', devolvida {n}×', { n: x.voltas }) : ''})`));
+    }))],
+    texto(p.anterior ? t('Resumo da versão anterior') : t('Resumo'), p.resumo),
+    lista(p.anterior ? t('Pendências da versão anterior') : t('Pendências'), p.pendencias),
+    texto(p.voltas ? t('Motivo da devolução ({n}ª)', { n: p.voltas }) : t('Motivo da devolução'), p.critica),
+    p.documento && [el('h3', {}, p.anterior ? t('Documento da versão anterior') : t('Documento')), el('code', {}, p.documento)],
     !p.resumo && !p.checkpoint && !p.tarefas.length && !p.critica
       && el('p', { class: 'fraco', style: 'margin-top:12px' },
-        p.situacao === 'rodando' ? 'O resumo aparece quando o agente terminar.' : 'Ainda não há resultado.'));
+        p.situacao === 'rodando' ? t('O resumo aparece quando o agente terminar.') : t('Ainda não há resultado.')));
 }
 
 function aviso(a) {
   if (!AVISO[a.situacao]) return null;
   const [classe, titulo, instrucao] = AVISO[a.situacao];
-  return el('section', { class: `aviso ${classe}` }, el('h2', {}, titulo), a.aviso && el('p', { class: 'texto' }, a.aviso),
-    a.comandos.length > 0 && [el('p', { class: 'fraco', style: 'margin-top:8px' }, instrucao),
+  return el('section', { class: `aviso ${classe}` }, el('h2', {}, t(titulo)), a.aviso && el('p', { class: 'texto' }, a.aviso),
+    a.comandos.length > 0 && [el('p', { class: 'fraco', style: 'margin-top:8px' }, t(instrucao)),
       el('ul', { class: 'comandos' }, a.comandos.map((c) => el('li', {}, el('code', {}, c))))]);
 }
 
@@ -222,7 +232,7 @@ function trocar(id) {
 function outras(a) {
   return dados.execucoes.filter((x) => x.id !== a.id && ['decisao', 'falha', 'custo'].includes(x.situacao))
     .map((x) => el('button', { type: 'button', class: 'outra', 'data-foco': `outra-${x.id}`, onclick: () => trocar(x.id) },
-      `⏸ ${x.id}: ${SITUACAO[x.situacao]}. Ver`));
+      `⏸ ${t('{id}: {situacao}. Ver', { id: x.id, situacao: t(SITUACAO[x.situacao]) })}`));
 }
 
 function passoAberto(a) {
@@ -237,22 +247,23 @@ function desenhar() {
   const rolagem = document.querySelector('.fluxo')?.scrollLeft ?? 0;
   if (!a) {
     document.title = 'Board · fdetools';
-    tela.replaceChildren(el('div', { class: 'vazio' }, el('h1', {}, 'Nenhuma squad rodou ainda'),
-      el('p', {}, 'Peça na conversa do Claude Code, com /fde-squad, ou rode no terminal:'),
-      el('p', {}, el('code', {}, '.fdetools/fde squad run <squad> "pedido"')),
-      el('p', { class: 'fraco' }, 'Ela aparece aqui assim que começar.')));
+    tela.replaceChildren(el('div', { class: 'vazio' }, el('h1', {}, t('Nenhuma squad rodou ainda')),
+      el('p', {}, t('Peça na conversa do Claude Code, com /fde-squad, ou rode no terminal:')),
+      el('p', {}, el('code', {}, t('.fdetools/fde squad run <squad> "pedido"'))),
+      el('p', { class: 'fraco' }, t('Ela aparece aqui assim que começar.'))));
     return;
   }
-  document.title = `${a.situacao === 'rodando' ? '●' : a.situacao === 'concluida' ? '✓' : '⏸'} ${a.squad} · ${SITUACAO[a.situacao]}`;
+  document.title = `${a.situacao === 'rodando' ? '●' : a.situacao === 'concluida' ? '✓' : '⏸'} ${a.squad} · ${t(SITUACAO[a.situacao])}`;
   const aberto = passoAberto(a);
   const colunas = [];
   for (const p of a.passos) (colunas[p.coluna] ??= []).push(p);
   tela.replaceChildren(
     el('header', {}, el('h1', {}, a.squad),
-      el('span', { class: 'numeros' }, `${SITUACAO[a.situacao]} · ${dolar(a.custo)} de ${dolar(a.limite)} · começou há `, relogio(a.criada)),
-      el('label', {}, 'Execução ', el('select', { 'data-foco': 'seletor',
+      el('span', { class: 'numeros' }, partes('{situacao} · {custo} de {limite} · começou há {tempo}',
+        { situacao: t(SITUACAO[a.situacao]), custo: dolar(a.custo), limite: dolar(a.limite), tempo: relogio(a.criada) })),
+      el('label', {}, t('Execução'), ' ', el('select', { 'data-foco': 'seletor',
         onchange: (ev) => trocar(ev.target.value) },
-      dados.execucoes.map((x) => el('option', { value: x.id, selected: x.id === a.id && '' }, `${x.id} (${SITUACAO[x.situacao]})`))))),
+      dados.execucoes.map((x) => el('option', { value: x.id, selected: x.id === a.id && '' }, `${x.id} (${t(SITUACAO[x.situacao])})`))))),
     el('p', { class: 'entrada fraco', title: a.entrada }, a.entrada),
     ...outras(a), ...[aviso(a)].filter(Boolean),
     el('div', { class: 'fluxo' }, colunas.map((c) => el('div', { class: 'coluna' }, c.map((p) => cartao(p, aberto.id))))),
@@ -280,8 +291,8 @@ async function buscar() {
     }
   } catch {
     if (meu === pedido && !conexao.hasChildNodes()) {
-      conexao.append(el('div', { class: 'aviso erro', style: 'margin:0 0 20px' }, el('h2', {}, 'O board foi encerrado'),
-        el('p', {}, 'O que está na tela pode estar desatualizado. Para voltar: ', el('code', {}, '.fdetools/fde board'))));
+      conexao.append(el('div', { class: 'aviso erro', style: 'margin:0 0 20px' }, el('h2', {}, t('O board foi encerrado')),
+        el('p', {}, t('O que está na tela pode estar desatualizado. Para voltar:'), ' ', el('code', {}, '.fdetools/fde board'))));
     }
   }
 }

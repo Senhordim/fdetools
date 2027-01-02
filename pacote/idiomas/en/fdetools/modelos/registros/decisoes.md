@@ -1,3 +1,3 @@
-# Decisões
+# Decisions
 
-Registre com `.fdetools/fde decisao`. Decisão revista ganha um registro novo; não apague o antigo.
+Record them with `.fdetools/fde decision`. A revised decision gets a new record; do not delete the old one.

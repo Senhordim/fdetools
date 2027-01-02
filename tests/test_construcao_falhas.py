@@ -54,7 +54,7 @@ class TestFalhas(ComConstrucao):
         self.assertIn(self.branch, self.s("cancelar", self.exec.name))
         self.assertFalse(self.arvore.exists()); self.git("checkout", "-q", "--ignore-other-worktrees", "da-pessoa")
         self.assertEqual(self.git("worktree", "list").count("\n"), 0)
-        self.assertIn("já está concluida", self.s("cancelar", self.exec.name, ok=False))
+        self.assertIn("já está concluída", self.s("cancelar", self.exec.name, ok=False))
 
     def test_worktree_da_pessoa_fora_do_lugar_continua_registrado(self):
         dela = self.casa / "dela"; self.git("worktree", "add", "-q", "-b", "outra", str(dela))

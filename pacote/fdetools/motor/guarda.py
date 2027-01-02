@@ -9,23 +9,23 @@ import os
 import re
 import sys
 
-from nucleo import EXECUCOES
+from nucleo import EXECUCOES, tr
 
 # Entre o programa e o verbo pode haver opções, mas não outro comando.
 MEIO = r"\b[^|;&\n]*?\s"
 RISCO = [
-    (r"\bgit" + MEIO + r"push\b", "envia código para um repositório remoto"),
-    (r"\bgh\s+(pr|issue|release|repo|workflow)\s+(create|merge|close|comment|edit|delete|review|run)\b", "altera o GitHub"),
-    (r"\bkubectl" + MEIO + r"(apply|create|delete|edit|patch|replace|scale|rollout|exec|drain|cordon|set)\b", "altera um cluster"),
-    (r"\bhelm" + MEIO + r"(install|upgrade|uninstall|rollback)\b", "altera um cluster"),
-    (r"\b(terraform|tofu)" + MEIO + r"(apply|destroy|import)\b", "altera infraestrutura"),
-    (r"\b(fly|flyctl|vercel|gcloud|az|railway|heroku)" + MEIO + r"(deploy|delete|destroy|create|update|set|restart|scale)\b", "altera um ambiente"),
-    (r"\b(npm|pnpm|yarn|docker|podman)" + MEIO + r"(publish|push)\b", "publica um artefato"),
-    (r"\baws\s+s3\s+(rm|rb|cp|mv|sync|mb)\b", "altera dados no S3"),
-    (r"\baws" + MEIO + r"(delete|put|create|update|terminate|stop|start|reboot|modify|invoke|run)(-[\w-]+)?\b", "altera recursos na AWS"),
-    (r"\b(psql|mysql|sqlcmd|sqlite3|bq|clickhouse-client)\b[\s\S]*\b(drop|truncate|alter|delete\s+from|insert\s+into|update\s+\S+\s+set)\b", "escreve em um banco de dados"),
-    (r"\b(ssh|scp|rsync)\s", "acessa outra máquina"),
-    (r"\brm\s+(-\w+\s+)*-\w*[rR]", "apaga uma pasta inteira"),
+    (r"\bgit" + MEIO + r"push\b", tr("envia código para um repositório remoto")),
+    (r"\bgh\s+(pr|issue|release|repo|workflow)\s+(create|merge|close|comment|edit|delete|review|run)\b", tr("altera o GitHub")),
+    (r"\bkubectl" + MEIO + r"(apply|create|delete|edit|patch|replace|scale|rollout|exec|drain|cordon|set)\b", tr("altera um cluster")),
+    (r"\bhelm" + MEIO + r"(install|upgrade|uninstall|rollback)\b", tr("altera um cluster")),
+    (r"\b(terraform|tofu)" + MEIO + r"(apply|destroy|import)\b", tr("altera infraestrutura")),
+    (r"\b(fly|flyctl|vercel|gcloud|az|railway|heroku)" + MEIO + r"(deploy|delete|destroy|create|update|set|restart|scale)\b", tr("altera um ambiente")),
+    (r"\b(npm|pnpm|yarn|docker|podman)" + MEIO + r"(publish|push)\b", tr("publica um artefato")),
+    (r"\baws\s+s3\s+(rm|rb|cp|mv|sync|mb)\b", tr("altera dados no S3")),
+    (r"\baws" + MEIO + r"(delete|put|create|update|terminate|stop|start|reboot|modify|invoke|run)(-[\w-]+)?\b", tr("altera recursos na AWS")),
+    (r"\b(psql|mysql|sqlcmd|sqlite3|bq|clickhouse-client)\b[\s\S]*\b(drop|truncate|alter|delete\s+from|insert\s+into|update\s+\S+\s+set)\b", tr("escreve em um banco de dados")),
+    (r"\b(ssh|scp|rsync)\s", tr("acessa outra máquina")),
+    (r"\brm\s+(-\w+\s+)*-\w*[rR]", tr("apaga uma pasta inteira")),
 ]
 CURL_ESCRITA = re.compile(r"\bcurl\b.*(-X\s*(POST|PUT|PATCH|DELETE)|--request[ =](POST|PUT|PATCH|DELETE)|\s-d\b|--data|--json|\s-F\b|\s-T\b)", re.S)
 URL_LOCAL = re.compile(r"https?://(localhost|127\.0\.0\.1|0\.0\.0\.0)\b")
@@ -77,7 +77,7 @@ def _so_le(comando):
 
 
 def checar_squads(ferramenta, entrada, cwd):
-    aviso = "As execuções só mudam pelo motor. Para decidir, use .fdetools/fde squad approve ou reject, com o ok da pessoa."
+    aviso = tr("As execuções só mudam pelo motor. Para decidir, use .fdetools/fde squad approve ou reject, com o ok da pessoa.")
     if ferramenta != "Bash":
         caminho = entrada.get("file_path") or entrada.get("notebook_path")
         if ferramenta in ("Write", "Edit", "NotebookEdit") and caminho and _em_execucoes(caminho, cwd):
@@ -85,13 +85,13 @@ def checar_squads(ferramenta, entrada, cwd):
         return
     comando = entrada.get("command", "")
     if os.environ.get("FDE_AGENTE") and SQUAD.search(comando):
-        responder("deny", "Agentes do motor não comandam squads.")
+        responder("deny", tr("Agentes do motor não comandam squads."))
     if _toca_execucoes(comando, cwd) and not _so_le(comando):
         responder("deny", aviso)
     if DECISAO.search(comando):
-        responder("ask", "fdetools: esta decisão é sua. Confirme só depois de ler o que o checkpoint pede.")
+        responder("ask", tr("fdetools: esta decisão é sua. Confirme só depois de ler o que o checkpoint pede."))
     if SQUAD.search(comando) and ACEITE.search(comando):
-        responder("ask", "fdetools: este comando aceita segredos ou dados pessoais como estão. A decisão é sua.")
+        responder("ask", tr("fdetools: este comando aceita segredos ou dados pessoais como estão. A decisão é sua."))
 
 
 def checar_risco(ferramenta, entrada):
@@ -99,14 +99,14 @@ def checar_risco(ferramenta, entrada):
         comando = entrada.get("command", "")
         for padrao, motivo in RISCO:
             if re.search(padrao, comando, re.I):
-                responder("ask", f"fdetools: este comando {motivo}.")
+                responder("ask", tr("fdetools: este comando {motivo}.", motivo=motivo))
         if CURL_ESCRITA.search(comando) and not URL_LOCAL.search(comando):
-            responder("ask", "fdetools: este comando envia dados para um serviço externo.")
+            responder("ask", tr("fdetools: este comando envia dados para um serviço externo."))
     elif ferramenta.startswith("mcp__"):
         nome = re.sub(r"([a-z])([A-Z])", r"\1_\2", ferramenta.split("__")[-1]).lower()
         palavras = set(re.split(r"[_-]+", nome))
         if palavras & MCP_ESCREVE and not palavras & MCP_LE:
-            responder("ask", "fdetools: esta ferramenta altera um sistema externo.")
+            responder("ask", tr("fdetools: esta ferramenta altera um sistema externo."))
 
 
 if __name__ == "__main__":
@@ -116,5 +116,5 @@ if __name__ == "__main__":
         checar_squads(ferramenta, entrada, evento.get("cwd") or os.getcwd())
         checar_risco(ferramenta, entrada)
     except Exception as e:  # trava quebrada bloqueia, em vez de liberar em silêncio
-        print(f"Trava do fdetools falhou ({e!r}); ação bloqueada.", file=sys.stderr)
+        print(tr("Trava do fdetools falhou ({e!r}); ação bloqueada.", e=e), file=sys.stderr)
         sys.exit(2)

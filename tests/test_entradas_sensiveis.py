@@ -33,7 +33,7 @@ class TestEntradas(ComWorkspace):
 
     def test_anexo_com_dados_para_antes_de_gravar_ou_gastar(self):
         s = self.s("rodar", "t", "p", "--anexo", str(self.log), ok=False)
-        for parte in ("nada foi enviado", "app.log, linha 2: chave da AWS", "app.log, linhas 2 e 3: CPF", "--mascarar", "--aceitar-sensiveis"):
+        for parte in ("nada foi enviado", "app.log, linha 2: chave da AWS", "app.log, linhas 2 e 3: CPF", "--mask", "--accept-sensitive"):
             self.assertIn(parte, s)
         self.assertEqual((self.execucoes, self.chamadas()), ([], {}))
 

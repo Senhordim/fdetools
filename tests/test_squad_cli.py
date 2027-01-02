@@ -41,17 +41,17 @@ class TestSquadCli(ComWorkspace):
 
     def test_aprovar_so_registra(self):
         self.s("rodar", "t", "p")
-        self.assertIn("squad continuar", self.s("aprovar"))
+        self.assertIn("squad continue", self.s("aprovar"))
         self.assertEqual(len(self.chamadas("fim")), 0)
 
     def test_aprovar_duas_vezes_e_recusado(self):
         self.s("rodar", "t", "p"); self.s("aprovar")
-        self.assertIn("continuar", self.s("aprovar", ok=False))
+        self.assertIn("continue", self.s("aprovar", ok=False))
 
     def test_checkpoint_sem_resposta_recusa_resposta(self):
         self.squad("u", [{"id": "a", "agente": INV}, {"id": "c", "checkpoint": "?", "depende": ["a"]}])
         self.s("rodar", "u", "p")
-        self.assertIn("rejeitar", self.s("aprovar", "--resposta", "x", ok=False))
+        self.assertIn("reject", self.s("aprovar", "--resposta", "x", ok=False))
 
     def test_rejeitar_refaz_o_revisado_e_zera_voltas(self):
         self.roteiro({"rev": [REPROVA, {}]})
@@ -105,8 +105,8 @@ class TestSquadCli(ComWorkspace):
 
     def test_continuar_custo_exige_limite_maior(self):
         self.roteiro({"escopo": [{"custo": 2}]})
-        self.assertIn("--limite", self.s("rodar", "t", "p", "--limite", "1"))
-        self.assertIn("--limite", self.s("continuar", ok=False))
+        self.assertIn("--limit", self.s("rodar", "t", "p", "--limite", "1"))
+        self.assertIn("--limit", self.s("continuar", ok=False))
         self.s("continuar", "--limite", "2", ok=False)
         self.assertIn("Aprovar o escopo?", self.s("continuar", "--limite", "9"))
 
@@ -122,7 +122,7 @@ class TestSquadCli(ComWorkspace):
     def test_falha_mostra_como_retomar(self):
         self.roteiro({"escopo": [{"is_error": True, "result": "Please run /login"}]})
         saida = self.s("rodar", "t", "p")
-        self.assertIn("/login", saida); self.assertIn("squad continuar", saida)
+        self.assertIn("/login", saida); self.assertIn("squad continue", saida)
 
     def test_varias_pendentes_exigem_escolha(self):
         self.s("rodar", "t", "p"); self.s("rodar", "t", "q")
@@ -186,7 +186,7 @@ class TestSquadCli(ComWorkspace):
             time.sleep(0.02)
         p.send_signal(sinal); saida = p.communicate(timeout=10)[0]
         self.assertEqual(p.returncode, 130)
-        self.assertIn("squad continuar", saida); self.assertNotIn("Traceback", saida)
+        self.assertIn("squad continue", saida); self.assertNotIn("Traceback", saida)
         with self.assertRaises(ProcessLookupError):
             os.kill(self.chamadas("escopo")[0]["pid"], 0)
         self.assertIn("Aprovar o escopo?", self.s("continuar"))
@@ -208,7 +208,7 @@ class TestSquadCli(ComWorkspace):
         self.roteiro({"a": [{"dados": plano}]})
         self.s("rodar", "u", "p")
         doc = self.pasta() / "a/v1.md"; doc.write_text(doc.read_text() + "mudei")
-        self.assertIn("rejeitar", self.s("aprovar", ok=False))
+        self.assertIn("reject", self.s("aprovar", ok=False))
 
     def test_texto_pela_entrada_padrao(self):
         texto = "custa $HOME `x` \"y\" 'z'\nlinha 2"

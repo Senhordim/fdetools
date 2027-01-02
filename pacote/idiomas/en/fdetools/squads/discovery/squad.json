@@ -1,19 +1,19 @@
 {
   "nome": "Discovery",
-  "descricao": "Do pedido vago do cliente ao escopo e à solução aprovados",
-  "entrada": "Conte o pedido do cliente e o que você já sabe.",
+  "descricao": "From the client's vague request to an approved scope and solution",
+  "entrada": "Describe the client's request and what you already know.",
   "limite_usd": 5,
   "passos": [
-    {"id": "contexto", "agente": "fde-investigador"},
-    {"id": "codigo", "agente": "fde-investigador", "requer_codigo": true},
-    {"id": "lacunas", "checkpoint": "Responda às perguntas que souber. O que ficar sem resposta entra no escopo como premissa a testar.", "depende": ["contexto", "codigo"], "aceita_resposta": true},
-    {"id": "escopo", "agente": "fde-redator", "depende": ["lacunas"]},
-    {"id": "revisao-escopo", "agente": "fde-revisor", "depende": ["escopo"], "revisa": "escopo"},
-    {"id": "aprovar-escopo", "checkpoint": "Aprovar o escopo?", "depende": ["revisao-escopo"], "publica": {"escopo": "escopo.md"}},
-    {"id": "alternativas", "agente": "fde-arquiteto", "depende": ["aprovar-escopo"]},
-    {"id": "escolher", "checkpoint": "Qual alternativa seguir? Sem resposta, vale a recomendada.", "depende": ["alternativas"], "aceita_resposta": true},
-    {"id": "solucao", "agente": "fde-arquiteto", "depende": ["escolher"]},
-    {"id": "critica-solucao", "agente": "fde-cetico", "depende": ["solucao"], "revisa": "solucao"},
-    {"id": "aprovar-solucao", "checkpoint": "Aprovar a solução?", "depende": ["critica-solucao"], "publica": {"solucao": "solucao.md"}}
+    {"id": "context", "agente": "fde-investigador"},
+    {"id": "code", "agente": "fde-investigador", "requer_codigo": true},
+    {"id": "gaps", "checkpoint": "Answer the questions you can. Whatever is left unanswered goes into the scope as an assumption to test.", "depende": ["context", "code"], "aceita_resposta": true},
+    {"id": "scope", "agente": "fde-redator", "depende": ["gaps"]},
+    {"id": "scope-review", "agente": "fde-revisor", "depende": ["scope"], "revisa": "scope"},
+    {"id": "approve-scope", "checkpoint": "Approve the scope?", "depende": ["scope-review"], "publica": {"scope": "scope.md"}},
+    {"id": "options", "agente": "fde-arquiteto", "depende": ["approve-scope"]},
+    {"id": "choose", "checkpoint": "Which option should we follow? Without an answer, the recommended one is used.", "depende": ["options"], "aceita_resposta": true},
+    {"id": "solution", "agente": "fde-arquiteto", "depende": ["choose"]},
+    {"id": "solution-critique", "agente": "fde-cetico", "depende": ["solution"], "revisa": "solution"},
+    {"id": "approve-solution", "checkpoint": "Approve the solution?", "depende": ["solution-critique"], "publica": {"solution": "solution.md"}}
   ]
 }

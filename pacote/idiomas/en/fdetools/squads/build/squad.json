@@ -1,16 +1,16 @@
 {
-  "nome": "Construção",
-  "descricao": "De uma tarefa delegada a uma branch pronta, testada e revisada",
-  "entrada": "O que precisa ser feito, e como você saberá que ficou pronto?",
+  "nome": "Build",
+  "descricao": "From a delegated task to a finished, tested and reviewed branch",
+  "entrada": "What needs to be done, and how will you know it is ready?",
   "limite_usd": 10,
   "codigo": "obrigatorio",
   "passos": [
-    {"id": "contexto", "agente": "fde-investigador"},
-    {"id": "plano", "agente": "fde-arquiteto", "depende": ["contexto"], "produz": "tarefas"},
-    {"id": "revisao-plano", "agente": "fde-cetico", "depende": ["plano"], "revisa": "plano"},
-    {"id": "aprovar-plano", "checkpoint": "Aprovar as tarefas e os comandos? Depois disso, a squad programa sozinha até a branch ficar pronta.", "depende": ["revisao-plano"]},
-    {"id": "construir", "agente": "fde-programador", "revisor": "fde-revisor", "para_cada": "plano", "depende": ["aprovar-plano"]},
-    {"id": "revisao-final", "agente": "fde-cetico", "depende": ["construir"], "revisa": "construir"},
-    {"id": "receber", "checkpoint": "Receber a branch? Se faltar algo, devolva com o motivo, e vira uma nova tarefa.", "depende": ["revisao-final"], "publica": {"construir": "construcao.md"}}
+    {"id": "context", "agente": "fde-investigador"},
+    {"id": "plan", "agente": "fde-arquiteto", "depende": ["context"], "produz": "tarefas"},
+    {"id": "plan-review", "agente": "fde-cetico", "depende": ["plan"], "revisa": "plan"},
+    {"id": "approve-plan", "checkpoint": "Approve the tasks and the commands? After this, the squad codes on its own until the branch is ready.", "depende": ["plan-review"]},
+    {"id": "build", "agente": "fde-programador", "revisor": "fde-revisor", "para_cada": "plan", "depende": ["approve-plan"]},
+    {"id": "final-review", "agente": "fde-cetico", "depende": ["build"], "revisa": "build"},
+    {"id": "receive", "checkpoint": "Receive the branch? If something is missing, send it back with the reason, and it becomes a new task.", "depende": ["final-review"], "publica": {"build": "build.md"}}
   ]
 }

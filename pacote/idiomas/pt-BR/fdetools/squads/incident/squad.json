@@ -1,7 +1,7 @@
 {
   "nome": "Incidente",
   "descricao": "Do sintoma à causa comprovada, com relatório e mensagem ao cliente",
-  "entrada": "Conte o que acontece, desde quando e quem é afetado. Anexe os logs com --anexo.",
+  "entrada": "Conte o que acontece, desde quando e quem é afetado. Anexe os logs com --attach.",
   "limite_usd": 4,
   "passos": [
     {"id": "registros", "agente": "fde-investigador"},

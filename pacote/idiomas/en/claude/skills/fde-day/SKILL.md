@@ -1,22 +1,22 @@
 ---
-name: fde-dia
-description: Monta o plano do dia do FDE a partir de ações, prazos e riscos do projeto, e fecha o dia registrando o que mudou. Use para "o que tenho hoje", "bom dia", "por onde começo" ou "fechar o dia".
+name: fde-day
+description: Builds the FDE's plan for the day from the project's actions, due dates and risks, and closes the day by recording what changed. Use for "what do I have today", "good morning", "where do I start" or "close the day".
 ---
 
-## Começar o dia
+## Start the day
 
-1. Rode `.fdetools/fde resumo`. Leia `projeto.md` e a reunião mais recente.
-2. Se houver agenda, tickets ou mensagens conectados por MCP, consulte só o que for deste projeto. Se não houver, siga sem isso e diga que não consultou.
-3. Responda em uma tela:
-   - **Faça primeiro:** uma única coisa, com o motivo. Prefira o que destrava outras pessoas ou vence antes.
-   - **Depois:** até três itens.
-   - **Cobrar:** o que depende de outras pessoas, inclusive os acessos pendentes, com uma mensagem pronta para copiar.
-   - **Atenção:** risco, atraso ou marco próximo. Omita se não houver.
+1. Run `.fdetools/fde summary`. Read `projeto.md` and the latest meeting.
+2. If a calendar, tickets or messages are connected through MCP, check only what belongs to this project. If not, go on without them and say that you did not check.
+3. Answer in one screen:
+   - **Do first:** a single thing, with the reason. Prefer what unblocks other people or is due soonest.
+   - **Then:** up to three items.
+   - **Follow up:** what depends on other people, including pending access, with a message ready to copy.
+   - **Watch:** a risk, a delay or a milestone coming up. Leave it out if there is none.
 
-Se tudo estiver atrasado, não liste tudo como urgente: proponha o que renegociar.
+If everything is overdue, do not list everything as urgent: propose what to renegotiate.
 
-## Fechar o dia
+## Close the day
 
-1. Pergunte o que andou, em uma pergunta só. Se o trabalho foi nesta conversa, proponha você a lista.
-2. Atualize ações e decisões pelo CLI, e riscos e marcos em `projeto.md`.
-3. Mostre o que mudou e qual é o primeiro passo de amanhã.
+1. Ask what moved forward, in a single question. If the work was done in this conversation, propose the list yourself.
+2. Update actions and decisions through the CLI, and risks and milestones in `projeto.md`.
+3. Show what changed and what tomorrow's first step is.

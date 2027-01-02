@@ -7,6 +7,8 @@ import re
 from collections import Counter
 from dataclasses import dataclass, field
 
+from nucleo import IDIOMA, tr
+
 
 @dataclass(frozen=True)
 class Achado:
@@ -109,7 +111,10 @@ REGRAS = [
 ARQUIVOS = re.compile(r"\.(?:png|jpe?g|gif|svg|webp|ico|css|js|ts|json|html?)$", re.I)
 EMAIL = _regra("e-mail", "contato", "EMAIL", INICIO + r"(?P<valor>[\w.+-]{1,64}@(?:[\w-]{1,63}\.){1,5}[A-Za-z]{2,24})(?![\w-])",
                lambda m: not ARQUIVOS.search(m.group("valor")))  # logo@2x.png
-MARCADOR = re.compile(r"\[(CPF|CARTAO|CHAVE|SENHA|EMAIL)-(\d{1,6})\]")
+# O nome em português é o que fica gravado; o inglês só aparece no texto. Os dois são reconhecidos em qualquer projeto.
+EM_INGLES = {"CARTAO": "CARD", "CHAVE": "KEY", "SENHA": "PASSWORD"}
+DO_INGLES = {en: pt for pt, en in EM_INGLES.items()}
+MARCADOR = re.compile(r"\[(CPF|EMAIL|CARTAO|CHAVE|SENHA|CARD|KEY|PASSWORD)-(\d{1,6})\]")
 
 
 def achar(texto, emails=False):
@@ -139,13 +144,15 @@ def mascarar(textos, usados=None, emails=True):
     usados = {} if usados is None else usados
     for texto in textos:
         for marcador, n in MARCADOR.findall(texto):
+            marcador = DO_INGLES.get(marcador, marcador)
             usados[marcador] = max(usados.get(marcador, 0), int(n))
     por_texto = [achar(t, emails) for t in textos]
     marcas, contagem = {}, Counter()
     for a in (a for achados in por_texto for a in achados):
         if (a.marcador, a.valor) not in marcas:
             usados[a.marcador] = usados.get(a.marcador, 0) + 1
-            marcas[a.marcador, a.valor] = a, f"[{a.marcador}-{usados[a.marcador]}]"
+            nome = EM_INGLES.get(a.marcador, a.marcador) if IDIOMA == "en" else a.marcador
+            marcas[a.marcador, a.valor] = a, f"[{nome}-{usados[a.marcador]}]"
     # O mesmo valor pode aparecer de novo sem o contexto que o denunciou. Senha que é só uma palavra fica: estragaria o texto.
     conhecidos = {v: par for (m, v), par in marcas.items()
                   if m == "CPF" or (m == "CHAVE" and len(v) == 40) or (m == "SENHA" and len(v) >= 8 and not v.isalpha())}
@@ -199,10 +206,12 @@ def descrever(onde, achados):
         linhas = por_tipo.setdefault(a.tipo, [])
         if a.linha not in linhas[-1:]:
             linhas.append(a.linha)
-    return [f"{onde}, {_linhas(linhas)}: {tipo}" for tipo, linhas in por_tipo.items()]
+    return [f"{onde}, {_linhas(linhas)}: {tr(tipo)}" for tipo, linhas in por_tipo.items()]
 
 
 def _linhas(n):
     if len(n) == 1:
-        return f"linha {n[0]}"
-    return f"linhas {n[0]} e {n[1]}" if len(n) == 2 else f"linhas {n[0]}, {n[1]} e mais {len(n) - 2}"
+        unica = n[0]
+        return tr("linha {unica}", unica=unica)
+    primeira, segunda, *resto = n
+    return tr("linhas {primeira}, {segunda} e mais {len}", primeira=primeira, segunda=segunda, len=len(resto)) if resto else tr("linhas {primeira} e {segunda}", primeira=primeira, segunda=segunda)

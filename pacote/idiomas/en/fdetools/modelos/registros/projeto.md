@@ -1,36 +1,36 @@
-# Projeto
+# Project
 
-> Contexto vivo do projeto. Escreva "a confirmar" no que ainda não se sabe.
+> Living context of the project. Write "to be confirmed" for what is not known yet.
 
-## Problema
-<!-- O que dói hoje, para quem, e quanto custa. -->
-a confirmar
+## Problem
+<!-- What hurts today, for whom, and how much it costs. -->
+to be confirmed
 
-## Resultado esperado
-<!-- Métrica, valor atual, meta e data. -->
-a confirmar
+## Expected outcome
+<!-- Metric, current value, target and date. -->
+to be confirmed
 
-## Fora de escopo
-a confirmar
+## Out of scope
+to be confirmed
 
-## Pessoas
-| Nome | Papel | Decide o quê | Observações |
+## People
+| Name | Role | Decides what | Notes |
 |---|---|---|---|
 
-## Ambiente
-<!-- Sistemas, integrações, quem dá acesso. NUNCA coloque senhas ou tokens aqui. -->
-- **Outros repositórios envolvidos:** a confirmar
-- **Ambientes:** a confirmar
-- **Restrições de segurança e dados:** a confirmar
+## Environment
+<!-- Systems, integrations, who grants access. NEVER put passwords or tokens here. -->
+- **Other repositories involved:** to be confirmed
+- **Environments:** to be confirmed
+- **Security and data constraints:** to be confirmed
 
-<!-- Acesso: aprovado, pendente, negado ou a confirmar. Desde: data do pedido ou da resposta, AAAA-MM-DD. -->
-| Sistema | Para que serve | Dono | Acesso | Desde | Dados pessoais |
+<!-- Access: approved, pending, denied or to be confirmed. Since: date of the request or of the answer, YYYY-MM-DD. -->
+| System | What it is for | Owner | Access | Since | Personal data |
 |---|---|---|---|---|---|
 
-## Riscos
-| Risco | Impacto | Mitigação | Dono |
+## Risks
+| Risk | Impact | Mitigation | Owner |
 |---|---|---|---|
 
-## Marcos
-| Marco | Data | Situação |
+## Milestones
+| Milestone | Date | Status |
 |---|---|---|

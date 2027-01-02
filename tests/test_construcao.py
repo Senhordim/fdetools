@@ -94,7 +94,7 @@ class TestConstrucao(ComConstrucao):
 
     def test_limite_de_custo_entre_tarefas(self):
         saida = self.comecar({"construir-t1": [faz(1, custo=3)]}, limite="2")
-        self.assertIn("--limite", saida)
+        self.assertIn("--limit", saida)
         self.assertEqual((self.titulos(), self.quantas("construir-t2")), (["Tarefa 1"], 0))
         self.assertIn("Receber?", self.s("continuar", "--limite", "9"))
 

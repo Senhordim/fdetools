@@ -5,7 +5,7 @@ import agente
 import construcao
 from definicao import dependentes
 from execucao import carimbo
-from nucleo import tem_codigo
+from nucleo import tem_codigo, tr
 
 PARALELOS = 3
 TENTATIVAS = 2
@@ -73,8 +73,7 @@ class _Rodada:
                 return
             e = self.execucao
             if e.custo() >= e.estado["limite_usd"]:
-                self._pausar("custo", p["id"], f"A execução já gastou US$ {e.custo():.2f}, "
-                                               f"e o limite é US$ {e.estado['limite_usd']:.2f}.")
+                self._pausar("custo", p["id"], tr("A execução já gastou US$ {custo:.2f}, e o limite é US$ {limite_usd:.2f}.", custo=e.custo(), limite_usd=e.estado['limite_usd']))
                 return
             e.passo(p["id"]).update(situacao="rodando", inicio=carimbo(), fim=None)
             e.salvar()
@@ -85,16 +84,16 @@ class _Rodada:
 
     def _pular_sem_codigo(self):
         prontos = self._prontos("agente")
-        motivos = {p["id"]: f"{p['revisa']} foi pulado" for p in prontos
+        motivos = {p["id"]: tr("{revisa} foi pulado", revisa=p['revisa']) for p in prontos
                    if p["revisa"] and self.execucao.passo(p["revisa"])["situacao"] == "pulado"}
         exigentes = [p["id"] for p in prontos if p["requer_codigo"]]
         if exigentes and not tem_codigo():
-            motivos.update(dict.fromkeys(exigentes, "o projeto ainda não tem código"))
+            motivos.update(dict.fromkeys(exigentes, tr("o projeto ainda não tem código")))
         if not motivos:
             return False
         for i, motivo in motivos.items():
             self.execucao.passo(i)["situacao"] = "pulado"
-            self.avisar(f"- {i}: pulado, {motivo}")
+            self.avisar(tr("- {i}: pulado, {motivo}", i=i, motivo=motivo))
         self.execucao.salvar()
         return True
 
@@ -103,7 +102,7 @@ class _Rodada:
         p["custo_usd"] = round(p["custo_usd"] + r.custo_usd, 6)
         p.update(fim=carimbo(), session_id=r.session_id or p["session_id"])
         if p["situacao"] != "rodando":
-            self.avisar(f"- {i}: descartado, partiu de uma versão que foi reprovada")
+            self.avisar(tr("- {i}: descartado, partiu de uma versão que foi reprovada", i=i))
             return
         p["situacao"] = "pendente"
         if r.pausa:
@@ -113,7 +112,7 @@ class _Rodada:
         if not r.ok:
             self.falhas[i] = self.falhas.get(i, 0) + 1
             if self.falhas[i] < TENTATIVAS:
-                self.avisar(f"! {i}: {r.erro} Tentando de novo.")
+                self.avisar(tr("! {i}: {erro} Tentando de novo.", i=i, erro=r.erro))
             else:
                 self.avisar(f"✗ {i}: {r.erro}")
                 self._pausar("falha", i, r.erro)
@@ -128,17 +127,17 @@ class _Rodada:
             self._reprovar(i, r.dados)
         else:
             p["situacao"] = "concluido"
-            self.avisar(f"✓ {i} (US$ {self.execucao.custo_do_passo(i):.2f}): {p['resumo']}")
+            self.avisar(tr("✓ {i} (US$ {custo_do_passo:.2f}): {resumo}", i=i, custo_do_passo=self.execucao.custo_do_passo(i), resumo=p['resumo']))
 
     def _reprovar(self, revisor, dados):
         alvo = self.passos[revisor]["revisa"]
         motivos = "\n".join(f"- {m}" for m in dados["motivos"]) or dados["documento"]
         voltas = self.execucao.passo(alvo)["voltas"]
         if voltas >= VOLTAS:
-            self.avisar(f"✗ {revisor}: reprovou {alvo} de novo")
-            self._pausar("revisao", revisor, f"{revisor} reprovou {alvo} depois de {VOLTAS} correções:\n{motivos}")
+            self.avisar(tr("✗ {revisor}: reprovou {alvo} de novo", revisor=revisor, alvo=alvo))
+            self._pausar("revisao", revisor, tr("{revisor} reprovou {alvo} depois de {VOLTAS} correções:\n{motivos}", revisor=revisor, alvo=alvo, VOLTAS=VOLTAS, motivos=motivos))
             return
-        self.avisar(f"↺ {revisor}: devolveu {alvo} ({voltas + 1} de {VOLTAS})")
+        self.avisar(tr("↺ {revisor}: devolveu {alvo} ({x} de {VOLTAS})", revisor=revisor, alvo=alvo, x=voltas + 1, VOLTAS=VOLTAS))
         reabrir(self.execucao, alvo, motivos)
         self.execucao.passo(alvo)["voltas"] = voltas + 1
 

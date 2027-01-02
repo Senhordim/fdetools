@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 
 import agente
-from nucleo import RAIZ
+from nucleo import RAIZ, tr
 
 SAIDA_MAXIMA = 8000
 ESGOTADO = 124
@@ -30,15 +30,15 @@ def disponivel():
     """Vazio se dá para isolar; senão, o que falta."""
     if sys.platform == "darwin":
         if not shutil.which("sandbox-exec"):
-            return "O sandbox-exec do macOS não foi encontrado."
+            return tr("O sandbox-exec do macOS não foi encontrado.")
         return _experimentar(["sandbox-exec", "-p", "(version 1)(allow default)", "true"])
     if sys.platform.startswith("linux"):
         falta = [p for p in ("bwrap", "socat") if not shutil.which(p)]  # socat: exigido pelo Claude Code
         if falta:
-            return f"Instale o que falta para isolar os comandos: {', '.join(falta)}"
+            return tr("Instale o que falta para isolar os comandos: {x}", x=', '.join(falta))
         return _experimentar(["bwrap", "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "--tmpfs", "/run",
                               "--unshare-pid", "--unshare-net", "true"])
-    return "Este sistema não tem isolamento de comandos."
+    return tr("Este sistema não tem isolamento de comandos.")
 
 
 def _experimentar(comando):
@@ -46,8 +46,9 @@ def _experimentar(comando):
     try:
         r = subprocess.run(comando, stdin=subprocess.DEVNULL, capture_output=True, text=True, errors="replace", timeout=20)
     except (OSError, subprocess.TimeoutExpired) as e:
-        return f"O isolamento de comandos não funciona aqui: {e}"
-    return f"O isolamento de comandos não funciona aqui: {r.stderr.strip()[-300:]}" if r.returncode else ""
+        return tr("O isolamento de comandos não funciona aqui: {e}", e=e)
+    e = r.stderr.strip()[-300:]
+    return tr("O isolamento de comandos não funciona aqui: {e}", e=e) if r.returncode else ""
 
 
 def sem_segredos(manter=()):
@@ -88,9 +89,10 @@ def rodar(comando, arvore, temporaria, timeout, rede=False):
             [*montar(arvore, temporaria, rede), "sh", "-c", f"{comando}\nexit $?", marca(arvore)],
             "", arvore, ambiente, timeout, juntar=True)
     except subprocess.TimeoutExpired as e:
-        return ESGOTADO, f"{e.output[-SAIDA_MAXIMA:]}\nO comando passou do limite de {timeout / 60:g} minutos: {comando}"
+        minutos = timeout / 60
+        return ESGOTADO, e.output[-SAIDA_MAXIMA:] + tr("\nO comando passou do limite de {minutos:g} minutos: {comando}", minutos=minutos, comando=comando)
     except agente.SaidaDemais as e:
-        return ESGOTADO, f"{str(e)[-SAIDA_MAXIMA:]}\nInterrompi o comando porque a saída passou do limite: {comando}"
+        return ESGOTADO, str(e)[-SAIDA_MAXIMA:] + tr("\nInterrompi o comando porque a saída passou do limite: {comando}", comando=comando)
     return codigo, saida[-SAIDA_MAXIMA:]
 
 

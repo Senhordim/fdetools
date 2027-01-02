@@ -1,11 +1,11 @@
 ---
-name: fde-dia
+name: fde-day
 description: Monta o plano do dia do FDE a partir de ações, prazos e riscos do projeto, e fecha o dia registrando o que mudou. Use para "o que tenho hoje", "bom dia", "por onde começo" ou "fechar o dia".
 ---
 
 ## Começar o dia
 
-1. Rode `.fdetools/fde resumo`. Leia `projeto.md` e a reunião mais recente.
+1. Rode `.fdetools/fde summary`. Leia `projeto.md` e a reunião mais recente.
 2. Se houver agenda, tickets ou mensagens conectados por MCP, consulte só o que for deste projeto. Se não houver, siga sem isso e diga que não consultou.
 3. Responda em uma tela:
    - **Faça primeiro:** uma única coisa, com o motivo. Prefira o que destrava outras pessoas ou vence antes.

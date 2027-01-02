@@ -67,7 +67,7 @@ class TestRetrato(ComBoard):
         r = self.board.retrato()
         self.assertEqual(r["atual"]["situacao"], "interrompida")
         self.assertEqual(self.passo(r, "a")["situacao"], "interrompido")
-        self.assertEqual(r["atual"]["comandos"], [f".fdetools/fde squad continuar {e.estado['id']}"])
+        self.assertEqual(r["atual"]["comandos"], [f".fdetools/fde squad continue {e.estado['id']}"])
 
     def test_numero_de_processo_reaproveitado_por_outro_programa(self):
         e = self.criar_execucao()
@@ -86,10 +86,10 @@ class TestRetrato(ComBoard):
         e = self.criar_execucao()
         id_ = e.estado["id"]
         for tipo, passo, situacao, comandos in (
-                ("checkpoint", "ok", "decisao", [f'aprovar {id_} --resposta "..."', f'rejeitar {id_} --motivo "..."']),
-                ("revisao", "rev", "decisao", [f"aprovar {id_}", f'rejeitar {id_} --motivo "..."']),
-                ("falha", "a", "falha", [f"continuar {id_}"]),
-                ("custo", "a", "custo", [f"continuar {id_} --limite VALOR"])):
+                ("checkpoint", "ok", "decisao", [f'approve {id_} --answer "..."', f'reject {id_} --reason "..."']),
+                ("revisao", "rev", "decisao", [f"approve {id_}", f'reject {id_} --reason "..."']),
+                ("falha", "a", "falha", [f"continue {id_}"]),
+                ("custo", "a", "custo", [f"continue {id_} --limit N"])):
             e.estado.update(situacao="pausada", pausa={"tipo": tipo, "passo": passo, "mensagem": "MSG"}); e.salvar()
             r = self.board.retrato()
             self.assertEqual(r["atual"]["situacao"], situacao)
@@ -101,7 +101,7 @@ class TestRetrato(ComBoard):
         e = self.criar_execucao()
         e.estado.update(situacao="pausada", pausa=None); e.salvar(); self.morta(e)
         r = self.board.retrato()["atual"]
-        self.assertEqual((r["situacao"], r["comandos"]), ("parada", [f".fdetools/fde squad continuar {e.estado['id']}"]))
+        self.assertEqual((r["situacao"], r["comandos"]), ("parada", [f".fdetools/fde squad continue {e.estado['id']}"]))
 
     def test_detalhes_do_passo_de_uma_execucao_real(self):
         self.roteiro({"c": [{"dados": {"resumo": "RESUMO", "pendencias": ["PEND"]}, "custo": 0.5}]})

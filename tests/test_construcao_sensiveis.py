@@ -35,7 +35,7 @@ class TestSensiveisNoCommit(ComConstrucao):
     def test_insistir_para_e_ensina_a_liberar(self):
         s = self.comecar({"construir-t1": [com(AWS)]}, tarefas=1)
         self.assertEqual((self.quantas("construir-t1"), self.quantas("construir-t1-revisao")), (3, 0))
-        self.assertIn("--aceitar-sensiveis", s)
+        self.assertIn("--accept-sensitive", s)
         self.assertNotIn(AWS, self.tudo())
 
     def test_liberar_segue_sem_programar_de_novo_e_avisa_no_relatorio(self):

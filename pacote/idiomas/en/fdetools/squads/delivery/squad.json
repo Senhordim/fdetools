@@ -1,14 +1,14 @@
 {
-  "nome": "Entrega",
-  "descricao": "Handoff do projeto para quem vai operar depois de você",
-  "entrada": "Quem recebe o projeto e o que essa pessoa já conhece?",
+  "nome": "Delivery",
+  "descricao": "Handoff of the project to whoever will operate it after you",
+  "entrada": "Who is receiving the project, and what do they already know?",
   "limite_usd": 4,
   "codigo": "obrigatorio",
   "passos": [
-    {"id": "operacao", "agente": "fde-investigador"},
-    {"id": "pendencias", "agente": "fde-investigador"},
-    {"id": "handoff", "agente": "fde-redator", "depende": ["operacao", "pendencias"]},
-    {"id": "revisao", "agente": "fde-revisor", "depende": ["handoff"], "revisa": "handoff"},
-    {"id": "aprovar", "checkpoint": "Aprovar o handoff? Os procedimentos estão marcados como não testados: teste os principais antes de entregar.", "depende": ["revisao"], "publica": {"handoff": "handoff.md"}}
+    {"id": "operation", "agente": "fde-investigador"},
+    {"id": "open-items", "agente": "fde-investigador"},
+    {"id": "handoff", "agente": "fde-redator", "depende": ["operation", "open-items"]},
+    {"id": "review", "agente": "fde-revisor", "depende": ["handoff"], "revisa": "handoff"},
+    {"id": "approve", "checkpoint": "Approve the handoff? The procedures are marked as not tested: test the main ones before you hand over.", "depende": ["review"], "publica": {"handoff": "handoff.md"}}
   ]
 }

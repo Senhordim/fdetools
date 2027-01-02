@@ -1,76 +1,76 @@
 ---
 name: fde-squad
-description: Roda, acompanha e cria squads, que são equipes de agentes que trabalham em etapas e param nas decisões da pessoa. Use quando pedirem para rodar uma squad (discovery, incidente, construcao, entrega ou outra), delegar uma tarefa de código de ponta a ponta, continuar ou aprovar uma execução, saber como ela está, ver os agentes trabalhando (board), ou criar uma squad nova.
+description: Runs, follows and creates squads, which are teams of agents that work in steps and stop at the person's decisions. Use when asked to run a squad (discovery, incident, build, delivery or another), to delegate a coding task end to end, to continue or approve a run, to check how it is going, to see the agents working (board), or to create a new squad.
 ---
 
-O motor (`.fdetools/fde squad`) decide a ordem, chama os agentes e guarda tudo em `.fdetools/execucoes/`. Você faz a ponte com a pessoa. Não faça o trabalho dos agentes nem edite `.fdetools/execucoes/`.
+The engine (`.fdetools/fde squad`) decides the order, calls the agents and keeps everything in `.fdetools/execucoes/`. You are the bridge to the person. Do not do the agents' work and do not edit `.fdetools/execucoes/`.
 
-Comece por `.fdetools/fde squad lista` e `.fdetools/fde squad status`. Se houver execução aberta, diga em que ponto está antes de começar outra.
+Start with `.fdetools/fde squad list` and `.fdetools/fde squad status`. If there is an open run, say where it stands before you start another.
 
-## Rodar
+## Run
 
-1. Escolha a squad com a pessoa. Tarefa pequena não precisa de squad: indique a skill (`/fde-escopo`, `/fde-diagnostico`, `/fde-handoff`).
-2. Junte a entrada: o pedido nas palavras da pessoa e o que ela já sabe. Logs e outros arquivos vão com `--anexo`. Não coloque segredos.
+1. Choose the squad with the person. A small task does not need a squad: point to the skill (`/fde-scope`, `/fde-diagnose`, `/fde-handoff`).
+2. Gather the input: the request in the person's words and what they already know. Logs and other files go with `--attach`. Do not include secrets.
 
-   Se o comando recusar por **dados sensíveis**, nada foi enviado. Diga o que ele achou e sugira `--mascarar`, que troca os valores por marcadores como `[CPF-1]` e não muda o arquivo original. Só use `--aceitar-sensiveis` se a pessoa pedir, sabendo que o valor irá para o modelo. Vale também para `aprovar`, `rejeitar` e `continuar`.
-3. Diga o limite de custo da squad e rode com o ok: o comando abaixo. Leva minutos, então rode em segundo plano e avise quando parar.
+   If the command refuses because of **sensitive data**, nothing was sent. Say what it found and suggest `--mask`, which replaces the values with markers such as `[CPF-1]` or `[KEY-1]` and does not change the original file. Use `--accept-sensitive` only if the person asks, knowing that the value will go to the model. The same applies to `approve`, `reject` and `continue`.
+3. State the squad's cost limit and, with the ok, run the command below. It takes minutes, so run it in the background and say when it stops.
 
    ```bash
-   .fdetools/fde squad rodar <squad> - --anexo arquivo <<'FIM'
-   o pedido, com quantas linhas precisar
-   FIM
+   .fdetools/fde squad run <squad> - --attach file <<'END'
+   the request, with as many lines as needed
+   END
    ```
 
-   O `-` com `<<'FIM'` passa o texto intacto. Entre aspas, o shell interpretaria `$` e crases de um texto colado.
+   The `-` with `<<'END'` passes the text untouched. Inside quotes, the shell would interpret `$` and backticks from pasted text.
 
-4. Ofereça o board, que mostra os agentes trabalhando no navegador: `.fdetools/fde board`, também em segundo plano. Passe o endereço que ele imprimir. Um board serve para todas as execuções do projeto: não abra outro. Ele só mostra; as decisões continuam aqui.
+4. Offer the board, which shows the agents working in the browser: `.fdetools/fde board`, also in the background. Pass on the address it prints. One board serves every run in the project: do not open another. It only shows; decisions are still made here.
 
-## Quando parar para uma decisão
+## When it stops for a decision
 
-1. Leia os documentos que a saída indica.
-2. Apresente em poucas linhas: a decisão, o que os documentos dizem, os pontos fracos que o revisor achou e o caminho dos arquivos. Se forem perguntas, faça-as na conversa.
-3. **Espere a resposta. Aprovar e rejeitar são decisões da pessoa:** nunca decida por ela, nem quando o resultado parecer óbvio.
-4. Registre com as palavras dela: `aprovar --resposta -` ou `rejeitar --motivo -`, também com `<<'FIM'`. Depois, `continuar`, também em segundo plano. Os dois primeiros pedem confirmação; é esperado.
+1. Read the documents that the output points to.
+2. Present in a few lines: the decision, what the documents say, the weak points the reviewer found and the file paths. If they are questions, ask them in the conversation.
+3. **Wait for the answer. Approving and rejecting are the person's decisions:** never decide for them, not even when the result looks obvious.
+4. Record it in their words: `approve --answer -` or `reject --reason -`, also with `<<'END'`. Then `continue`, also in the background. The first two ask for confirmation; that is expected.
 
-Falha ou limite de custo: explique o que houve e pergunte antes de continuar ou de aumentar o limite.
+Failure or cost limit: explain what happened and ask before you continue or raise the limit.
 
-Se a saída disser **atenção** em um documento, conte à pessoa antes de ela aprovar: há um dado sensível nele.
+If the output shows a **warning** on a document, tell the person before they approve: it contains sensitive data.
 
-## Delegar código: `construcao`
+## Delegate code: `build`
 
-Junte o pedido e como a pessoa saberá que ficou pronto. Se houver escopo ou solução aprovados, diga na entrada. A squad parte do último commit: avise se houver mudanças não commitadas que importam. Os commits saem sem assinatura e sem rodar os hooks do repositório.
+Gather the request and how the person will know it is done. If there is an approved scope or solution, mention it in the input. The squad starts from the last commit: say so if there are uncommitted changes that matter. Commits are unsigned and do not run the repository's hooks.
 
-- **Aprovar o plano:** mostre as tarefas e os comandos exatos que o motor vai rodar. É a única parada antes de o código ficar pronto.
-- **Parou por falha:** explique a causa e proponha um recado. Com o ok, use `continuar --orientacao -`, com `<<'FIM'`.
-- **Parou por dados sensíveis:** o código novo parece ter uma chave ou senha. Mostre o arquivo e a linha. Se for falso alarme, `continuar --aceitar-sensiveis` libera só o que foi apontado; a decisão é da pessoa.
-- **Receber:** resuma o que mudou, o que o revisor apontou e o que testar à mão. Se faltar algo, `rejeitar --motivo -` cria uma tarefa de correção.
-- **Depois de receber:** a branch `fde/...` fica no repositório. Ofereça push e PR. Só faça com o ok, e escreva o PR sem citar o fdetools nem os registros.
+- **Approve the plan:** show the tasks and the exact commands the engine will run. It is the only stop before the code is ready.
+- **Stopped by a failure:** explain the cause and propose a note. With the ok, use `continue --guidance -`, with `<<'END'`.
+- **Stopped by sensitive data:** the new code seems to contain a key or a password. Show the file and the line. If it is a false alarm, `continue --accept-sensitive` clears only what was flagged; the decision is the person's.
+- **Receive:** summarize what changed, what the reviewer pointed out and what to test by hand. If something is missing, `reject --reason -` creates a fix task.
+- **After receiving:** the `fde/...` branch stays in the repository. Offer a push and a PR. Do it only with the ok, and write the PR without mentioning fdetools or the records.
 
-## Depois de uma aprovação
+## After an approval
 
-Proponha o que registrar: decisões (`.fdetools/fde decisao`), ações (`.fdetools/fde acao add`) e mudanças em `projeto.md`. Grave com o ok. Os documentos aprovados já estão em `.fdetools/registros/documentos/`.
+Propose what to record: decisions (`.fdetools/fde decision`), actions (`.fdetools/fde action add`) and changes to `projeto.md`. Save with the ok. The approved documents are already in `.fdetools/registros/documentos/`.
 
-## Criar uma squad
+## Create a squad
 
-1. Pergunte o que ainda não souber, uma coisa por vez: qual trabalho se repete, que documento sai no fim, em que pontos a pessoa quer decidir.
-2. Leia `.fdetools/squads/discovery/` como exemplo, ou `construcao/` se ela for escrever código. Desenhe o menor fluxo que resolve, de três a seis passos, com um revisor antes de cada decisão importante. Mostre os passos e espere o ok.
-3. Escreva `.fdetools/squads/<nome>/squad.json` e um `passos/<id>.md` para cada passo de agente. O nome usa só letras minúsculas, números e hífen.
-4. Termine só quando `.fdetools/fde squad validar <nome>` passar.
+1. Ask what you do not know yet, one thing at a time: which work repeats, which document comes out at the end, at which points the person wants to decide.
+2. Read `.fdetools/squads/discovery/` as an example, or `build/` if it will write code. Design the smallest flow that works, with three to six steps and a reviewer before each important decision. Show the steps and wait for the ok.
+3. Write `.fdetools/squads/<name>/squad.json` and one `passos/<id>.md` for each agent step. The name uses only lowercase letters, numbers and hyphens.
+4. Finish only when `.fdetools/fde squad validate <name>` passes.
 
-Campos da squad: `nome`, `descricao`, `entrada` (pergunta feita a quem roda), `limite_usd`, `passos` e `codigo` (`"obrigatorio"` se não fizer sentido sem código).
+The field names are in Portuguese. Squad fields: `nome` (name), `descricao` (description), `entrada` (the question asked to whoever runs it), `limite_usd` (cost limit), `passos` (steps) and `codigo` (`"obrigatorio"`, meaning required, if it makes no sense without code).
 
-| Campo do passo | Uso |
+| Step field | Use |
 |---|---|
-| `id` | Nome do passo |
-| `agente` | Quem faz: um arquivo de `.claude/agents/`, sem o `.md` |
-| `checkpoint` | No lugar de `agente`: a pergunta para a pessoa |
-| `depende` | Passos que precisam terminar antes. Sem dependência entre si, rodam em paralelo |
-| `revisa` | O passo que este agente julga. Se reprovar, o motor manda refazer |
-| `requer_codigo` | Pula o passo se o projeto não tiver código |
-| `aceita_resposta` | No checkpoint: a resposta da pessoa segue para os próximos passos |
-| `produz` | `"tarefas"`: o agente entrega uma lista de tarefas e os comandos de preparar e testar |
-| `para_cada` | O passo que produziu as tarefas. O agente, `fde-programador`, faz uma por vez em cópia isolada, e o motor testa e grava. No máximo um por squad. Exige `revisor`, um checkpoint depois do plano e `codigo: "obrigatorio"` |
-| `revisor` | Junto de `para_cada`: o agente que revisa cada tarefa |
-| `publica` | No checkpoint: `{"passo": "arquivo.md"}` copia o documento aprovado para os registros |
+| `id` | Name of the step |
+| `agente` | Who does it: a file in `.claude/agents/`, without `.md` |
+| `checkpoint` | Instead of `agente`: the question for the person |
+| `depende` | Steps that must finish first. Steps that do not depend on each other run in parallel |
+| `revisa` | The step this agent judges. If it rejects, the engine has the work redone |
+| `requer_codigo` | Skips the step if the project has no code |
+| `aceita_resposta` | In a checkpoint: the person's answer goes on to the next steps |
+| `produz` | `"tarefas"`: the agent delivers a list of tasks and the commands to prepare and test |
+| `para_cada` | The step that produced the tasks. The agent, `fde-programador`, does one at a time in an isolated copy, and the engine tests and commits. At most one per squad. Requires `revisor`, a checkpoint after the plan and `codigo: "obrigatorio"` |
+| `revisor` | Together with `para_cada`: the agent that reviews each task |
+| `publica` | In a checkpoint: `{"step": "file.md"}` copies the approved document to the records |
 
-A instrução de cada passo diz o que entregar, as seções, o tamanho máximo e, no revisor, o que faz reprovar. Fora o `fde-programador`, os agentes só leem arquivos: não executam comandos, não acessam a internet e não veem a conversa. Reaproveite os agentes `fde-*`; crie outro, com `tools: Read, Grep, Glob` e sem o prefixo `fde-`, só se nenhum servir.
+Each step's instructions say what to deliver, the sections, the maximum length and, for a reviewer, what leads to a rejection. Except for `fde-programador`, agents only read files: they do not run commands, do not access the internet and do not see the conversation. Reuse the `fde-*` agents; create another, with `tools: Read, Grep, Glob` and without the `fde-` prefix, only if none fits.

@@ -14,9 +14,8 @@ from urllib.parse import parse_qs, urlsplit
 
 from definicao import passo as passo_da_definicao
 from execucao import TERMINADAS, Execucao
-from nucleo import Erro
+from nucleo import CATALOGO, FDE, IDIOMA, Erro, tr
 
-FDE = ".fdetools/fde squad"
 PORTA = 4321
 COMECO = 5  # segundos entre criar a execução e o motor anotar o próprio processo
 PAUSAS = {"checkpoint": "decisao", "revisao": "decisao", "falha": "falha", "custo": "custo"}
@@ -176,24 +175,31 @@ class _Pedido(BaseHTTPRequestHandler):
         pass
 
 
+def pagina():
+    """O board.html com o idioma do projeto e as traduções."""
+    textos = json.dumps(CATALOGO.get("board", {}), ensure_ascii=False).replace("</", "<\\/")
+    html = Path(__file__).with_name("board.html").read_text(encoding="utf-8")
+    return html.replace('lang="pt-BR"', f'lang="{IDIOMA}"', 1).replace("/*TEXTOS*/{}", textos, 1).encode("utf-8")
+
+
 def servir(porta=None, abrir=True):
-    _Pedido.pagina = Path(__file__).with_name("board.html").read_bytes()
+    _Pedido.pagina = pagina()
     with _abrir_servidor(porta) as servidor:
         endereco = f"http://127.0.0.1:{servidor.server_port}"
         try:
-            print(f"Board em {endereco}\nPara encerrar: Ctrl+C. As squads não param.", flush=True)
+            print(tr("Board em {endereco}\nPara encerrar: Ctrl+C. As squads não param.", endereco=endereco), flush=True)
             if abrir:
                 # à parte: um navegador de terminal só devolve o controle ao fechar
                 threading.Thread(target=webbrowser.open, args=(endereco,), daemon=True).start()
             servidor.serve_forever()
         except KeyboardInterrupt:
-            print("\nBoard encerrado. Se há uma squad rodando, ela continua.")
+            print(tr("\nBoard encerrado. Se há uma squad rodando, ela continua."))
 
 
 def _abrir_servidor(porta):
     if porta is not None:
         if not porta.isdigit() or not 1 <= int(porta) <= 65535:
-            raise Erro(f"A porta precisa ser um número de 1 a 65535, e não '{porta}'.")
+            raise Erro(tr("A porta precisa ser um número de 1 a 65535, e não '{porta}'.", porta=porta))
         portas = [int(porta)]
     else:
         portas = range(PORTA, PORTA + 50)
@@ -203,11 +209,11 @@ def _abrir_servidor(porta):
         try:
             return _Servidor(("127.0.0.1", p), _Pedido)
         except PermissionError:
-            raise Erro(f"O sistema não deixa usar a porta {p}. Escolha outra com --port.") from None
+            raise Erro(tr("O sistema não deixa usar a porta {p}. Escolha outra com --port.", p=p)) from None
         except OSError:
             continue
-    raise Erro(f"A porta {portas[0]} está ocupada. Escolha outra com --port." if porta
-               else f"As portas de {portas[0]} a {portas[-1]} estão ocupadas. Escolha outra com --port.")
+    raise Erro(tr("A porta {x} está ocupada. Escolha outra com --port.", x=portas[0]) if porta
+               else tr("As portas de {x} a {x2} estão ocupadas. Escolha outra com --port.", x=portas[0], x2=portas[-1]))
 
 
 def _ocupada(porta):

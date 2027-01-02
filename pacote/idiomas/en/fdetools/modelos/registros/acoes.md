@@ -1,3 +1,3 @@
-# Ações
+# Actions
 
-<!-- Formato: "- [ ] ID | dono | AAAA-MM-DD ou - | descrição | origem". Prefira .fdetools/fde acao. -->
+<!-- Format: "- [ ] ID | owner | YYYY-MM-DD or - | description | source". Prefer .fdetools/fde action. -->

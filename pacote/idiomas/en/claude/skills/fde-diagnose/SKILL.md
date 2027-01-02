@@ -1,16 +1,16 @@
 ---
-name: fde-diagnostico
-description: Conduz a investigação de um problema no ambiente do cliente, do sintoma à causa comprovada, e prepara a comunicação. Use para incidente, erro, "parou de funcionar", lentidão, dado errado ou escalonamento.
+name: fde-diagnose
+description: Leads the investigation of a problem in the client's environment, from symptom to proven cause, and prepares the communication. Use for an incident, an error, "it stopped working", slowness, wrong data or an escalation.
 ---
 
-**Se há impacto agora:** primeiro reduza o dano (reverter, desligar a função, contornar) e só depois procure a causa. Proponha a mitigação e espere o ok. Ofereça já uma mensagem curta ao cliente: o que sabemos, o que estamos fazendo e quando será a próxima notícia.
+**If there is impact right now:** first reduce the damage (revert, turn the feature off, work around it) and only then look for the cause. Propose the mitigation and wait for the ok. Offer a short message to the client right away: what we know, what we are doing and when the next update will come.
 
-1. **Delimite:** o que acontece, o que deveria acontecer, desde quando, quem é afetado e quem não é, o que mudou antes.
-2. **Junte evidências** sem alterar nada: logs, métricas, commits, configuração, dados. Use o `fde-investigador` para código. Peça à pessoa o que você não alcança, com o comando pronto e somente leitura.
-3. **Liste hipóteses** e o que cada uma prevê. Teste primeiro a que for barata e eliminar mais possibilidades. Uma mudança por vez.
-4. **Causa comprovada** é a que explica todos os sintomas e permite reproduzir ou fazer sumir o problema. Antes disso, chame de hipótese.
-5. Se o caso for relevante, passe o `fde-cetico`.
-6. **Corrija** com um teste que falhava antes, na conversa ou delegando à squad `construcao` (`/fde-squad`). Aplicar em produção depende de aprovação e de um plano de volta.
-7. Grave `.fdetools/registros/documentos/AAAA-MM-DD-incidente-<assunto>.md`: impacto, linha do tempo, causa, evidência, correção e prevenção. Registre as ações.
+1. **Define the limits:** what happens, what should happen, since when, who is affected and who is not, what changed before it.
+2. **Gather evidence** without changing anything: logs, metrics, commits, configuration, data. Use `fde-investigador` for code. Ask the person for what you cannot reach, with a ready, read-only command.
+3. **List hypotheses** and what each one predicts. First test the one that is cheap and rules out the most possibilities. One change at a time.
+4. **A proven cause** explains every symptom and lets you reproduce the problem or make it go away. Until then, call it a hypothesis.
+5. If the case matters, bring in `fde-cetico`.
+6. **Fix it** with a test that failed before, in the conversation or by delegating to the `build` squad (`/fde-squad`). Applying it in production requires approval and a rollback plan.
+7. Save `.fdetools/registros/documentos/YYYY-MM-DD-incident-<subject>.md`: impact, timeline, cause, evidence, fix and prevention. Record the actions.
 
-Se travar, prepare o escalonamento: impacto, passos para reproduzir, o que já foi descartado e a pergunta exata.
+If you get stuck, prepare the escalation: impact, steps to reproduce, what has been ruled out and the exact question.

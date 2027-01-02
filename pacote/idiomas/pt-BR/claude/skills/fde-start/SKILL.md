@@ -1,5 +1,5 @@
 ---
-name: fde-inicio
+name: fde-start
 description: Prepara o contexto do projeto logo depois de instalar o fdetools, em repositório existente ou pasta vazia. Use para "começar o projeto", "configurar o fdetools", "conhecer este código" ou quando projeto.md ainda estiver todo "a confirmar".
 ---
 
@@ -17,4 +17,4 @@ Preencha `.fdetools/registros/projeto.md` com o que se sabe e mostre o que falta
 1. Proponha o conteúdo de `projeto.md`. Separe o que foi dito, o que veio do código (com o arquivo) e o que é inferência. O resto fica "a confirmar".
 2. Preencha a tabela de sistemas em Ambiente: as integrações vistas no código entram com o acesso "a confirmar", e a pessoa diz o que já pediu, a quem e quando. Nunca anote a credencial, só onde ela está guardada. Se um `projeto.md` antigo não tiver a tabela, ofereça incluí-la com as colunas de `.fdetools/modelos/registros/projeto.md`.
 3. Grave depois do ok.
-4. Termine com as três lacunas que mais podem comprometer o projeto e a quem perguntar cada uma. Se o problema ainda estiver vago, sugira a squad `discovery` com `/fde-squad` ou, para algo rápido, `/fde-escopo`.
+4. Termine com as três lacunas que mais podem comprometer o projeto e a quem perguntar cada uma. Se o problema ainda estiver vago, sugira a squad `discovery` com `/fde-squad` ou, para algo rápido, `/fde-scope`.

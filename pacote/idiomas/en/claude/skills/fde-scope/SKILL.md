@@ -1,26 +1,26 @@
 ---
-name: fde-escopo
-description: Transforma um pedido vago de cliente em problema, métrica de sucesso, limites e primeira entrega. Use em discovery, início de projeto, proposta, PoC ou quando o cliente pedir algo novo.
+name: fde-scope
+description: Turns a vague client request into a problem, a success metric, limits and a first delivery. Use in discovery, at the start of a project, for a proposal or a PoC, or when the client asks for something new.
 ---
 
-Clientes pedem soluções. Descubra o problema antes de aceitar a solução.
+Clients ask for solutions. Find out the problem before you accept the solution.
 
-1. Leia `projeto.md`, reuniões e decisões. Não pergunte o que já está lá.
-2. Encontre a lacuna que mais mudaria o projeto e pergunte, uma por vez. Se só o cliente souber, escreva a pergunta para a pessoa levar. Terreno a cobrir:
-   - Como o trabalho é feito hoje, passo a passo, em um caso real recente?
-   - Quanto custa o problema, e de onde vem esse número?
-   - Quem usa, quem paga e quem pode barrar?
-   - O que já tentaram?
-   - Que dados e acessos são necessários, e quem libera?
-3. Escreva `.fdetools/registros/documentos/escopo.md`, com no máximo duas páginas:
-   - Problema e evidência
-   - Resultado: métrica, valor atual, meta, data e como medir
-   - Primeira entrega: a menor coisa que um usuário real consegue usar
-   - Fora de escopo
-   - Dependências do cliente, com dono e data
-   - Premissas e como testar cada uma
-   - Critério de parada: o que nos faria desistir ou mudar de rumo
-4. Passe o `fde-revisor`, corrija e mostre à pessoa.
-5. Com o escopo aprovado, atualize `projeto.md` e registre a decisão e as ações.
+1. Read `projeto.md`, the meetings and the decisions. Do not ask what is already there.
+2. Find the gap that would change the project the most and ask about it, one at a time. If only the client knows, write the question for the person to take to them. Ground to cover:
+   - How is the work done today, step by step, in a recent real case?
+   - How much does the problem cost, and where does that number come from?
+   - Who uses it, who pays and who can block it?
+   - What have they tried?
+   - Which data and access are needed, and who grants them?
+3. Write `.fdetools/registros/documentos/scope.md`, at most two pages:
+   - Problem and evidence
+   - Outcome: metric, current value, target, date and how to measure it
+   - First delivery: the smallest thing a real user can use
+   - Out of scope
+   - What we depend on the client for, with owner and date
+   - Assumptions and how to test each one
+   - Stop criterion: what would make us give up or change course
+4. Bring in `fde-revisor`, fix what it finds and show the result to the person.
+5. Once the scope is approved, update `projeto.md` and record the decision and the actions.
 
-**Pedido novo no meio do projeto:** compare com o escopo, estime o que ele desloca e ofereça três respostas prontas: entra trocando por algo, fica para depois ou não entra.
+**New request in the middle of the project:** compare it with the scope, estimate what it pushes out and offer three ready answers: it goes in and something else goes out, it waits, or it does not go in.

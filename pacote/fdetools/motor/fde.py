@@ -7,12 +7,14 @@ import sys
 from datetime import date, timedelta
 
 import squad_cli
-from nucleo import BASE, REGISTROS, Erro, garantir_registros, limpar, validar_data
+from nucleo import BASE, REGISTROS, Erro, garantir_registros, limpar, tr, validar_data
 
 ACAO = re.compile(r"^- \[( |x)\] (A-\d+) \| (.*?) \| (.*?) \| (.*?) \| (.*)$")
 
-
-ACESSOS = {"aprovado", "pendente", "negado", "a confirmar"}
+# A tabela pode estar em qualquer um dos idiomas, seja qual for o do projeto.
+COLUNAS = {"sistemas": "sistema", "acessos": "acesso", "system": "sistema", "systems": "sistema", "access": "acesso", "since": "desde", "owner": "dono"}
+ACESSOS = {"aprovado": "aprovado", "pendente": "pendente", "negado": "negado", "a confirmar": "a confirmar",
+           "approved": "aprovado", "pending": "pendente", "denied": "negado", "to be confirmed": "a confirmar"}
 
 
 def ler_acoes():
@@ -49,18 +51,18 @@ def ler_acessos():
             continue
         celulas = _celulas(linha)
         if colunas is None:
-            colunas = [{"sistemas": "sistema", "acessos": "acesso"}.get(c.lower(), c.lower()) for c in celulas]
+            colunas = [COLUNAS.get(c.lower(), c.lower()) for c in celulas]
             continue
         if not {"sistema", "acesso"} <= set(colunas) or not "".join(celulas).strip(":- "):
             continue
         x = dict(zip(colunas, celulas))
         desde = x.get("desde", "").lower()
         try:
-            x["desde"] = None if desde in ("", "-", "–", "—", "a confirmar") else validar_data(desde)
+            x["desde"] = None if desde in ("", "-", "–", "—", "a confirmar", "to be confirmed") else validar_data(desde)
         except Erro:
             x["desde"] = ""
-        x["acesso"] = x.get("acesso", "fora").lower() or "a confirmar"  # a linha pode acabar antes das últimas colunas
-        if len(celulas) > len(colunas) or x["acesso"] not in ACESSOS or x["desde"] == "" or not x["sistema"]:
+        x["acesso"] = ACESSOS.get(x.get("acesso", "fora").lower() or "a confirmar")  # a linha pode acabar antes das últimas colunas
+        if len(celulas) > len(colunas) or not x["acesso"] or x["desde"] == "" or not x["sistema"]:
             ilegiveis.append(linha)
         else:
             sistemas.append(x)
@@ -69,8 +71,9 @@ def ler_acessos():
 
 def mostrar_acesso(x, hoje):
     dias = (hoje - x["desde"]).days if x["desde"] else None
-    espera = "sem data" if dias is None else f"desde {x['desde']}" if dias < 0 else f"há {dias} dia{'' if dias == 1 else 's'}"
-    return f"  {x['sistema']}  [{x.get('dono') or 'dono a confirmar'}] {espera}"
+    espera = (tr("sem data") if dias is None else tr("desde {desde}", desde=x['desde']) if dias < 0 else tr("há 1 dia") if dias == 1 else tr("há {dias} dias", dias=dias))
+    dono = x.get("dono") or tr("dono a confirmar")
+    return f"  {x['sistema']}  [{dono}] {espera}"
 
 
 def proximo_id(arquivo, letra):
@@ -84,26 +87,26 @@ def anexar(arquivo, bloco):
 
 
 def mostrar(a):
-    prazo = a["prazo"].isoformat() if a["prazo"] else "sem prazo"
-    origem = f" (origem: {a['origem']})" if a["origem"] != "-" else ""
+    prazo = a["prazo"].isoformat() if a["prazo"] else tr("sem prazo")
+    origem = tr(" (origem: {origem})", origem=a['origem']) if a["origem"] != "-" else ""
     return f"  {a['id']}  {prazo}  [{a['dono']}] {a['texto']}{origem}"
 
 
 def avisar_ilegiveis(linhas, arquivo="acoes.md"):
     if linhas:
-        print(f"\nATENÇÃO: linhas de {arquivo} fora do formato (não entram nas contas):")
+        print(tr("\nATENÇÃO: linhas de {arquivo} fora do formato (não entram nas contas):", arquivo=arquivo))
         print("\n".join(f"  {l}" for l in linhas))
 
 
 def cmd_acao_add(a):
     texto = limpar(a.texto)
     if not texto:
-        raise Erro("Descreva a ação.")
+        raise Erro(tr("Descreva a ação."))
     prazo = validar_data(a.prazo).isoformat() if a.prazo else "-"
     arq = REGISTROS / "acoes.md"
     id_ = proximo_id(arq, "A")
-    anexar(arq, f"- [ ] {id_} | {limpar(a.dono) or 'eu'} | {prazo} | {texto} | {limpar(a.origem) or '-'}")
-    print(f"{id_} registrada")
+    anexar(arq, f"- [ ] {id_} | {limpar(a.dono) or tr('eu')} | {prazo} | {texto} | {limpar(a.origem) or '-'}")
+    print(tr("{id} registrada", id=id_))
 
 
 def cmd_acao_feita(a):
@@ -114,26 +117,25 @@ def cmd_acao_feita(a):
         if m and m.group(2) == a.id.upper():
             linhas[i] = linha.replace("- [ ]", "- [x]", 1)
             arq.write_text("\n".join(linhas) + "\n", encoding="utf-8")
-            print(f"{a.id.upper()} concluída")
+            print(tr("{upper} concluída", upper=a.id.upper()))
             return
-    raise Erro(f"Ação {a.id} não encontrada.")
+    raise Erro(tr("Ação {id} não encontrada.", id=a.id))
 
 
 def cmd_acao_lista(a):
     acoes, ilegiveis = ler_acoes()
     abertas = [x for x in acoes if not x["feita"]]
-    print("\n".join(mostrar(x) for x in abertas) or "Nenhuma ação aberta.")
+    print("\n".join(mostrar(x) for x in abertas) or tr("Nenhuma ação aberta."))
     avisar_ilegiveis(ilegiveis)
 
 
 def cmd_decisao(a):
     arq = REGISTROS / "decisoes.md"
     id_ = proximo_id(arq, "D")
-    anexar(arq, f"\n## {id_} · {date.today()} · {limpar(a.texto)}\n\n"
-                f"- **Motivo:** {limpar(a.motivo) or 'não informado'}\n"
-                f"- **Quem decidiu:** {limpar(a.quem) or 'não informado'}\n"
-                f"- **Origem:** {limpar(a.origem) or 'não informada'}")
-    print(f"{id_} registrada")
+    anexar(arq, f"\n## {id_} · {date.today()} · {limpar(a.texto)}\n\n" + tr(
+        "- **Motivo:** {motivo}\n- **Quem decidiu:** {quem}\n- **Origem:** {origem}",
+        **{c: limpar(getattr(a, c)) or tr("não informado") for c in ("motivo", "quem", "origem")}))
+    print(tr("{id} registrada", id=id_))
 
 
 def cmd_resumo(a):
@@ -143,13 +145,13 @@ def cmd_resumo(a):
     limite = hoje + timedelta(days=7)
     com_prazo = sorted((x for x in abertas if x["prazo"]), key=lambda x: x["prazo"])
     grupos = [
-        ("ATRASADAS", [x for x in com_prazo if x["prazo"] < hoje]),
-        ("HOJE", [x for x in com_prazo if x["prazo"] == hoje]),
-        ("PRÓXIMOS 7 DIAS", [x for x in com_prazo if hoje < x["prazo"] <= limite]),
-        ("DEPOIS", [x for x in com_prazo if x["prazo"] > limite]),
-        ("SEM PRAZO", [x for x in abertas if not x["prazo"]]),
+        (tr("ATRASADAS"), [x for x in com_prazo if x["prazo"] < hoje]),
+        (tr("HOJE"), [x for x in com_prazo if x["prazo"] == hoje]),
+        (tr("PRÓXIMOS 7 DIAS"), [x for x in com_prazo if hoje < x["prazo"] <= limite]),
+        (tr("DEPOIS"), [x for x in com_prazo if x["prazo"] > limite]),
+        (tr("SEM PRAZO"), [x for x in abertas if not x["prazo"]]),
     ]
-    print(f"Hoje: {hoje} | {len(abertas)} ações abertas")
+    print(tr("Hoje: {hoje} | {len} ações abertas", hoje=hoje, len=len(abertas)))
     for titulo, itens in grupos:
         if itens:
             print(f"\n{titulo}")
@@ -157,7 +159,7 @@ def cmd_resumo(a):
     sistemas, fora = ler_acessos()
     pendentes = sorted((x for x in sistemas if x["acesso"] == "pendente"), key=lambda x: x["desde"] or date.max)
     if pendentes:
-        print("\nACESSOS PENDENTES")
+        print(tr("\nACESSOS PENDENTES"))
         print("\n".join(mostrar_acesso(x, hoje) for x in pendentes))
     avisar_ilegiveis(ilegiveis)
     avisar_ilegiveis(fora, "projeto.md")
@@ -168,7 +170,7 @@ def cmd_sessao(a):
     if os.environ.get("FDE_AGENTE"):
         return  # o motor já põe as regras no pedido de cada agente
     print((BASE / "regras.md").read_text(encoding="utf-8"))
-    print("# Situação do projeto\n")
+    print(tr("# Situação do projeto\n"))
     a.hoje = None
     cmd_resumo(a)
 
@@ -208,7 +210,7 @@ def nomes_novos(args):
 
 
 def montar_parser():
-    ap = argparse.ArgumentParser(prog=".fdetools/fde", description="Ações, decisões e squads do projeto.")
+    ap = argparse.ArgumentParser(prog=".fdetools/fde", description=tr("Ações, decisões e squads do projeto."))
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     def comando(pai, nome, func, ajuda, *args):
@@ -220,15 +222,15 @@ def montar_parser():
         return c
 
     origem = ("--source", "origem")
-    comando(sub, "summary", cmd_resumo, "ações abertas, por prazo, e acessos pendentes", ("--today", "hoje"))
-    comando(sub, "decision", cmd_decisao, "registra uma decisão", ("text", "texto"), ("--reason", "motivo"), ("--by", "quem"), origem)
-    comando(sub, "session", cmd_sessao, "regras e situação, para o início da conversa")
-    comando(sub, "board", cmd_board, "mostra os agentes trabalhando, no navegador", ("--port", "porta")).add_argument(
-        "--no-open", dest="sem_abrir", action="store_true", help="só mostra o endereço")
-    acao = sub.add_parser("action", help="ações do projeto").add_subparsers(dest="sub", required=True)
-    comando(acao, "add", cmd_acao_add, "registra uma ação", ("text", "texto"), ("--owner", "dono"), ("--due", "prazo"), origem)
-    comando(acao, "done", cmd_acao_feita, "conclui uma ação", ("id", "id"))
-    comando(acao, "list", cmd_acao_lista, "lista as ações abertas")
+    comando(sub, "summary", cmd_resumo, tr("ações abertas, por prazo, e acessos pendentes"), ("--today", "hoje"))
+    comando(sub, "decision", cmd_decisao, tr("registra uma decisão"), ("text", "texto"), ("--reason", "motivo"), ("--by", "quem"), origem)
+    comando(sub, "session", cmd_sessao, tr("regras e situação, para o início da conversa"))
+    comando(sub, "board", cmd_board, tr("mostra os agentes trabalhando, no navegador"), ("--port", "porta")).add_argument(
+        "--no-open", dest="sem_abrir", action="store_true", help=tr("só mostra o endereço"))
+    acao = sub.add_parser("action", help=tr("ações do projeto")).add_subparsers(dest="sub", required=True)
+    comando(acao, "add", cmd_acao_add, tr("registra uma ação"), ("text", "texto"), ("--owner", "dono"), ("--due", "prazo"), origem)
+    comando(acao, "done", cmd_acao_feita, tr("conclui uma ação"), ("id", "id"))
+    comando(acao, "list", cmd_acao_lista, tr("lista as ações abertas"))
     squad_cli.registrar(sub)
     return ap
 
@@ -239,8 +241,8 @@ if __name__ == "__main__":
         garantir_registros()
         args.func(args)
     except (Erro, OSError) as e:
-        print(f"Erro: {e}", file=sys.stderr)
+        print(tr("Erro: {e}", e=e), file=sys.stderr)
         sys.exit(1)
     except KeyboardInterrupt:
-        print("\nInterrompido. O que terminou está salvo. Para retomar: .fdetools/fde squad continue", file=sys.stderr)
+        print(tr("\nInterrompido. O que terminou está salvo. Para retomar: .fdetools/fde squad continue"), file=sys.stderr)
         sys.exit(130)

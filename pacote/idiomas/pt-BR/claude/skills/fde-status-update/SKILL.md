@@ -1,10 +1,10 @@
 ---
-name: fde-atualizacao
+name: fde-status-update
 description: Escreve a atualização de andamento do projeto para o cliente, para a liderança ou para o time de produto, a partir dos registros. Use para "status report", "update semanal", "resumo para o cliente" ou feedback para produto.
 ---
 
 1. Descubra o destinatário e o período. Na falta de indicação, use o patrocinador do cliente e os últimos sete dias, e diga que assumiu isso.
-2. Leia `.fdetools/fde resumo`, `acoes.md`, `decisoes.md`, `projeto.md` e as reuniões do período. `acoes.md` não guarda a data de conclusão: confirme com a pessoa o que terminou no período.
+2. Leia `.fdetools/fde summary`, `acoes.md`, `decisoes.md`, `projeto.md` e as reuniões do período. `acoes.md` não guarda a data de conclusão: confirme com a pessoa o que terminou no período.
 3. Escreva em `.fdetools/registros/documentos/AAAA-MM-DD-atualizacao.md`, com até 200 palavras:
    - Situação em uma frase: no prazo, em risco ou atrasado, e por quê
    - O que mudou para o usuário ou para a métrica, em vez de lista de tarefas

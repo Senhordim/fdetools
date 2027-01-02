@@ -1,5 +1,5 @@
 ---
-name: fde-escopo
+name: fde-scope
 description: Transforma um pedido vago de cliente em problema, métrica de sucesso, limites e primeira entrega. Use em discovery, início de projeto, proposta, PoC ou quando o cliente pedir algo novo.
 ---
 

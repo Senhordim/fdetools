@@ -1,4 +1,5 @@
 """O que os outros módulos compartilham: caminhos do projeto, erros e datas."""
+import json
 import os
 import re
 import shutil
@@ -11,6 +12,34 @@ REGISTROS = BASE / "registros"
 EXECUCOES = BASE / "execucoes"
 SQUADS = BASE / "squads"
 AGENTES = RAIZ / ".claude" / "agents"
+FDE = ".fdetools/fde squad"
+
+
+def _idioma():
+    """O idioma do projeto. Sem essa informação, português: era o único até a versão 0.2.0."""
+    try:
+        return "en" if json.loads((BASE / "manifesto.json").read_text(encoding="utf-8"))["idioma"] == "en" else "pt-BR"
+    except (OSError, ValueError, KeyError, TypeError):
+        return "pt-BR"
+
+
+def _catalogo():
+    """Sem o arquivo, as mensagens saem em português: um erro aqui desligaria a trava da conversa."""
+    try:
+        return json.loads(Path(__file__).with_name("en.json").read_text(encoding="utf-8")) if IDIOMA == "en" else {}
+    except (OSError, ValueError):
+        return {}
+
+
+IDIOMA = _idioma()
+CATALOGO = _catalogo()
+
+
+def tr(texto, /, **campos):
+    """O texto no idioma do projeto. O original é o português, aqui no código; en.json traz o inglês."""
+    texto = CATALOGO.get("motor", {}).get(texto, texto)
+    return texto.format(**campos) if campos else texto
+
 
 NAO_E_CODIGO = {".fdetools", ".claude", ".git", ".gitignore", ".gitattributes", ".DS_Store"}
 
@@ -30,7 +59,7 @@ def validar_data(texto):
             raise ValueError
         return datetime.strptime(texto, "%Y-%m-%d").date()
     except ValueError:
-        raise Erro(f"Data inválida: '{texto}'. Use AAAA-MM-DD.") from None
+        raise Erro(tr("Data inválida: '{texto}'. Use AAAA-MM-DD.", texto=texto)) from None
 
 
 def garantir_registros():

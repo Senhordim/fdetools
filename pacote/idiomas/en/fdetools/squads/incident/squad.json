@@ -1,16 +1,16 @@
 {
-  "nome": "Incidente",
-  "descricao": "Do sintoma à causa comprovada, com relatório e mensagem ao cliente",
-  "entrada": "Conte o que acontece, desde quando e quem é afetado. Anexe os logs com --anexo.",
+  "nome": "Incident",
+  "descricao": "From symptom to proven cause, with a report and a message to the client",
+  "entrada": "Describe what is happening, since when and who is affected. Attach the logs with --attach.",
   "limite_usd": 4,
   "passos": [
-    {"id": "registros", "agente": "fde-investigador"},
-    {"id": "codigo", "agente": "fde-investigador", "requer_codigo": true},
-    {"id": "diagnostico", "agente": "fde-diagnosticador", "depende": ["registros", "codigo"]},
-    {"id": "critica", "agente": "fde-cetico", "depende": ["diagnostico"], "revisa": "diagnostico"},
-    {"id": "confirmar-causa", "checkpoint": "Faça a verificação proposta e conte o resultado. Sem confirmação, o relatório tratará a causa como hipótese.", "depende": ["critica"], "aceita_resposta": true},
-    {"id": "relatorio", "agente": "fde-redator", "depende": ["confirmar-causa"]},
-    {"id": "revisao", "agente": "fde-revisor", "depende": ["relatorio"], "revisa": "relatorio"},
-    {"id": "aprovar", "checkpoint": "Aprovar o relatório e a mensagem ao cliente? Nada será enviado.", "depende": ["revisao"], "publica": {"relatorio": "incidente.md"}}
+    {"id": "records", "agente": "fde-investigador"},
+    {"id": "code", "agente": "fde-investigador", "requer_codigo": true},
+    {"id": "diagnosis", "agente": "fde-diagnosticador", "depende": ["records", "code"]},
+    {"id": "critique", "agente": "fde-cetico", "depende": ["diagnosis"], "revisa": "diagnosis"},
+    {"id": "confirm-cause", "checkpoint": "Do the proposed check and describe the result. Without confirmation, the report will treat the cause as a hypothesis.", "depende": ["critique"], "aceita_resposta": true},
+    {"id": "report", "agente": "fde-redator", "depende": ["confirm-cause"]},
+    {"id": "review", "agente": "fde-revisor", "depende": ["report"], "revisa": "report"},
+    {"id": "approve", "checkpoint": "Approve the report and the message to the client? Nothing will be sent.", "depende": ["review"], "publica": {"report": "incident.md"}}
   ]
 }

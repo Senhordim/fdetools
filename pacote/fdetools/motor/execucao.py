@@ -10,7 +10,7 @@ from datetime import date, datetime
 from pathlib import Path
 
 import sensiveis
-from nucleo import BASE, EXECUCOES, REGISTROS, Erro
+from nucleo import BASE, EXECUCOES, REGISTROS, Erro, tr
 
 TERMINADAS = ("concluida", "cancelada")
 ESPERA_TRAVA = 0.5  # segundos: o board segura a trava por um instante ao conferir se o motor está vivo
@@ -96,9 +96,9 @@ class Execucao:
         try:
             return cls(pasta, _ler_json(pasta / "definicao.json"), _ler_json(pasta / "estado.json"))
         except FileNotFoundError:
-            raise Erro(f"Execução '{pasta.name}' não encontrada.") from None
+            raise Erro(tr("Execução '{name}' não encontrada.", name=pasta.name)) from None
         except ValueError:  # JSON inválido ou bytes que não são texto
-            raise Erro(f"Os arquivos da execução '{pasta.name}' estão corrompidos.") from None
+            raise Erro(tr("Os arquivos da execução '{name}' estão corrompidos.", name=pasta.name)) from None
 
     @staticmethod
     def todas():
@@ -131,7 +131,7 @@ class Execucao:
                 except OSError:
                     if time.monotonic() > limite:
                         f.seek(0)
-                        raise Erro(f"Esta execução já está em andamento (processo {f.read().strip()}).") from None
+                        raise Erro(tr("Esta execução já está em andamento (processo {x}).", x=f.read().strip())) from None
                     time.sleep(0.02)
             f.truncate(0)
             f.write(str(os.getpid()))
@@ -213,5 +213,5 @@ class Execucao:
 def ler_anexos(caminhos):
     for c in caminhos:
         if not Path(c).expanduser().is_file():
-            raise Erro(f"Anexo não encontrado ou não é um arquivo: {sensiveis.limpar(c)}")
+            raise Erro(tr("Anexo não encontrado ou não é um arquivo: {limpar}", limpar=sensiveis.limpar(c)))
     return [(Path(c).name, Path(c).expanduser().read_bytes()) for c in caminhos]
