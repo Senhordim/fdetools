@@ -36,6 +36,7 @@ MCP_ESCREVE = {"send", "create", "update", "delete", "remove", "add", "edit", "p
 
 
 SQUAD = re.compile(r"\bfde(\.py)?[\"']?\s+squad\b")
+ACEITE = re.compile(r"(^|\s)[\"']?--aceitar-sensiveis\b")
 DECISAO = re.compile(SQUAD.pattern + r"\s+(aprovar|rejeitar)\b")
 SO_LEEM = {"cat", "head", "tail", "less", "ls", "wc", "grep", "diff", "cd", "fde", "echo", "printf", "jq", "cut", "stat", "pwd"}
 
@@ -89,6 +90,8 @@ def checar_squads(ferramenta, entrada, cwd):
         responder("deny", aviso)
     if DECISAO.search(comando):
         responder("ask", "fdetools: esta decisão é sua. Confirme só depois de ler o que o checkpoint pede.")
+    if SQUAD.search(comando) and ACEITE.search(comando):
+        responder("ask", "fdetools: este comando aceita segredos ou dados pessoais como estão. A decisão é sua.")
 
 
 def checar_risco(ferramenta, entrada):

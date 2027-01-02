@@ -70,7 +70,6 @@ class Execucao:
 
     @classmethod
     def criar(cls, slug_squad, definicao, entrada, limite_usd, anexos=()):
-        _conferir_anexos(anexos)
         EXECUCOES.mkdir(parents=True, exist_ok=True)
         base = f"{agora():%Y-%m-%d-%H%M}-{slug_squad}"
         pasta, n = EXECUCOES / base, 2
@@ -191,12 +190,12 @@ class Execucao:
         pasta = self.pasta / "anexos"
         return sorted(pasta.iterdir()) if pasta.is_dir() else []
 
-    def anexar(self, caminhos):
-        _conferir_anexos(caminhos)
-        for c in caminhos:
+    def anexar(self, anexos):
+        """Recebe pares (nome, bytes): o que se grava é exatamente o que foi conferido."""
+        for nome, dados in anexos:
             destino = self.pasta / "anexos"
             destino.mkdir(exist_ok=True)
-            shutil.copy(Path(c).expanduser(), _livre(destino / Path(c).name))
+            _livre(destino / nome).write_bytes(dados)
 
     def publicar(self, passo_id, nome):
         origem = self.caminho_saida(passo_id)
@@ -210,7 +209,8 @@ class Execucao:
         return destino
 
 
-def _conferir_anexos(caminhos):
+def ler_anexos(caminhos):
     for c in caminhos:
         if not Path(c).expanduser().is_file():
             raise Erro(f"Anexo não encontrado ou não é um arquivo: {c}")
+    return [(Path(c).name, Path(c).expanduser().read_bytes()) for c in caminhos]

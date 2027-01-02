@@ -111,13 +111,17 @@ def achar(texto, emails=False):
     return achados
 
 
-def mascarar(textos):
-    """Troca os valores por marcadores. O mesmo valor recebe o mesmo marcador em todos os textos."""
+def mascarar(textos, usados=None):
+    """Troca os valores por marcadores. O mesmo valor recebe o mesmo marcador em todos os textos.
+
+    `usados` guarda o último número de cada marcador: quem o repassa não dá a duas pessoas o mesmo [CPF-1].
+    """
+    usados = {} if usados is None else usados
     por_texto = [achar(t, emails=True) for t in textos]
-    marcas, usados, contagem = {}, Counter(), Counter()
+    marcas, contagem = {}, Counter()
     for a in (a for achados in por_texto for a in achados):
         if (a.marcador, a.valor) not in marcas:
-            usados[a.marcador] += 1
+            usados[a.marcador] = usados.get(a.marcador, 0) + 1
             marcas[a.marcador, a.valor] = a, f"[{a.marcador}-{usados[a.marcador]}]"
     # O mesmo valor pode aparecer de novo sem o contexto que o denunciou.
     conhecidos = {v: par for (m, v), par in marcas.items() if m in ("CPF", "CHAVE", "SENHA") and len(v) >= 8}

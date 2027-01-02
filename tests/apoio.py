@@ -35,7 +35,7 @@ class ComWorkspace(unittest.TestCase):
 
     def importar_motor(self):
         """Importa os módulos da cópia instalada, para que os caminhos sejam os do projeto de teste."""
-        nomes = ("nucleo", "definicao", "execucao", "agente", "isolamento", "construcao", "motor")
+        nomes = ("nucleo", "sensiveis", "definicao", "execucao", "agente", "isolamento", "construcao", "motor")
         for m in nomes:
             sys.modules.pop(m, None)
         caminho = str(self.base / "motor")
@@ -47,7 +47,7 @@ class ComWorkspace(unittest.TestCase):
 
     def criar_execucao(self, slug="t", entrada="pedido", limite=5, anexos=()):
         d = self.definicao.carregar(self.base / "squads" / slug, self.raiz / ".claude/agents")
-        return self.execucao.Execucao.criar(slug, d, entrada, limite, anexos)
+        return self.execucao.Execucao.criar(slug, d, entrada, limite, self.execucao.ler_anexos(anexos))
 
     def roteiro(self, r):
         (self.falso / "roteiro.json").write_text(json.dumps(r))

@@ -3,10 +3,12 @@ import math
 import re
 import signal
 import sys
+from collections import Counter
 
 import construcao
+import sensiveis
 from definicao import ancestrais, carregar, passo
-from execucao import TERMINADAS, Execucao
+from execucao import TERMINADAS, Execucao, carimbo, ler_anexos
 from motor import executar, reabrir
 from nucleo import AGENTES, EXECUCOES, SQUADS, Erro, tem_codigo
 
@@ -21,11 +23,16 @@ def registrar(sub):
     grupo = sub.add_parser("squad", help="roda squads de agentes").add_subparsers(dest="sub", required=True)
 
     def comando(nome, func, ajuda, execucao=False):
-        c = grupo.add_parser(nome, help=ajuda)
+        c = grupo.add_parser(nome, help=ajuda, allow_abbrev=False)  # a trava procura as opções pelo nome inteiro
         if execucao:
             c.add_argument("execucao", nargs="?", help="id da execução; dispensável se só houver uma aberta")
         c.set_defaults(func=func)
         return c
+
+    def recebe_dados(c):
+        escolha = c.add_mutually_exclusive_group()
+        escolha.add_argument("--mascarar", action="store_true", help="troca segredos e dados pessoais por marcadores")
+        escolha.add_argument("--aceitar-sensiveis", action="store_true", help="aceita os dados sensíveis como estão")
 
     comando("lista", cmd_lista, "squads disponíveis")
     comando("validar", cmd_validar, "confere a definição de uma squad").add_argument("squad")
@@ -34,22 +41,66 @@ def registrar(sub):
     c.add_argument("entrada", help="o pedido; use - para ler da entrada padrão")
     c.add_argument("--anexo", action="append", default=[])
     c.add_argument("--limite", help="limite de custo em dólares")
+    recebe_dados(c)
     comando("status", cmd_status, "passos, custo e próxima decisão", True)
     c = comando("continuar", cmd_continuar, "segue de onde parou", True)
     c.add_argument("--limite")
     c.add_argument("--orientacao", help="recado para o programador de uma construção")
+    recebe_dados(c)
     c = comando("aprovar", cmd_aprovar, "aprova o que está em espera", True)
     c.add_argument("--resposta")
     c.add_argument("--anexo", action="append", default=[])
+    recebe_dados(c)
     c = comando("rejeitar", cmd_rejeitar, "devolve o trabalho com um motivo", True)
     c.add_argument("--motivo", required=True)
     c.add_argument("--passo")
+    recebe_dados(c)
     comando("cancelar", cmd_cancelar, "encerra uma execução", True)
 
 
 def _texto(valor):
     """Com "-", lê da entrada padrão: texto colado passa intacto, sem o shell interpretar."""
     return sys.stdin.read().strip() if valor == "-" else valor
+
+
+def _conferir(a, nome, texto, caminhos=(), estado=None):
+    """Procura dados sensíveis no que vai para os agentes, antes de gravar ou gastar.
+
+    Devolve o texto, os anexos e o que guardar no estado da execução.
+    """
+    anexos, estado = ler_anexos(caminhos), estado or {}
+    pecas = [(nome, texto or "")] + [(f"nome do anexo {n}", x) for n, (x, _) in enumerate(anexos, 1)]
+    codificacoes = {}
+    for n, (arquivo, dados) in enumerate(anexos, 1):
+        onde = f"anexo {n}" if sensiveis.achar(arquivo) else arquivo
+        aberto = sensiveis.abrir(dados)
+        if aberto:
+            codificacoes[len(pecas)] = n - 1, aberto[1]
+            pecas.append((onde, aberto[0]))
+        else:
+            avisar(f"Atenção: {onde}: não conferido, porque não é texto. Confira você se há dados sensíveis.")
+    if a.mascarar:
+        usados = dict(estado.get("marcadores", {}))
+        textos, contagem = sensiveis.mascarar([t for _, t in pecas], usados)
+        anexos = [(textos[1 + n], dados) for n, (_, dados) in enumerate(anexos)]
+        for i, (n, codificacao) in codificacoes.items():
+            anexos[n] = anexos[n][0], textos[i].encode(codificacao)
+        if contagem:
+            avisar(f"Troquei por marcadores: {_contagem(contagem)}. Os arquivos originais não mudaram.")
+        return textos[0] if texto else texto, anexos, {"marcadores": usados}
+    achados = [(onde, sensiveis.achar(t)) for onde, t in pecas]
+    achados = [(onde, x) for onde, x in achados if x]
+    if achados and not a.aceitar_sensiveis:
+        linhas = "\n".join(f"  {linha}" for onde, x in achados for linha in sensiveis.descrever(onde, x))
+        raise Erro(f"há dados sensíveis, e nada foi enviado.\n{linhas}\n"
+                   "Para trocar por marcadores: repita com --mascarar (os arquivos originais não mudam)\n"
+                   "Para enviar como está: repita com --aceitar-sensiveis")
+    novos = [{"quando": carimbo(), "onde": onde, "tipos": dict(Counter(x.tipo for x in lista))} for onde, lista in achados]
+    return texto, anexos, {"sensiveis_aceitos": estado.get("sensiveis_aceitos", []) + novos} if novos else {}
+
+
+def _contagem(contagem):
+    return ", ".join(f"{n} de {tipo}" for tipo, n in contagem.items())
 
 
 def _carregar(slug):
@@ -113,7 +164,10 @@ def cmd_rodar(a):
         if construcao.nao_commitadas():
             avisar("Atenção: há mudanças não commitadas. A squad parte do último commit e não as verá.")
     limite = _limite(a.limite) if a.limite is not None else d["limite_usd"]
-    e = Execucao.criar(a.squad, d, a.entrada, limite, a.anexo)
+    entrada, anexos, notas = _conferir(a, "pedido", a.entrada, a.anexo)
+    e = Execucao.criar(a.squad, d, entrada, limite, anexos)
+    e.estado.update(notas)
+    e.salvar()
     avisar(f"Execução {e.estado['id']} (limite US$ {limite:.2f})")
     _seguir(e)
 
@@ -134,6 +188,8 @@ def cmd_continuar(a):
             raise Erro(f"Já foram gastos US$ {e.custo():.2f}. Informe um limite maior: {FDE} continuar --limite VALOR")
         if a.orientacao and not any(e.progresso(i) for i in _construtores(e.definicao)):
             raise Erro("A orientação é para o programador, e a construção ainda não começou.")
+        a.orientacao, _, notas = _conferir(a, "orientação", a.orientacao, estado=e.estado)
+        e.estado.update(notas)
         for i in _construtores(e.definicao):
             e.passo(i)["orientacao"] = a.orientacao  # vale só para esta retomada
         e.salvar()
@@ -178,7 +234,9 @@ def cmd_aprovar(a):
             if passo(e.definicao, i).get("produz") and e.mudou_desde_revisao(i):
                 raise Erro(f"{i} é um plano: o motor segue a lista original, e não o texto editado. "
                            f"Para mudar: {FDE} rejeitar --motivo \"...\"")
-        e.anexar(a.anexo)
+        a.resposta, anexos, notas = _conferir(a, "resposta", a.resposta, a.anexo, e.estado)
+        e.estado.update(notas)
+        e.anexar(anexos)
         for i in anteriores:
             if e.mudou_desde_revisao(i):
                 e.aceitar_edicao(i)
@@ -225,6 +283,8 @@ def cmd_rejeitar(a):
     e = _escolher(a.execucao)
     with e.trava():
         pausa, p = _exigir_decisao(e)
+        a.motivo, _, notas = _conferir(a, "motivo", a.motivo, estado=e.estado)
+        e.estado.update(notas)
         critica = a.motivo
         if pausa["tipo"] == "revisao":
             candidatos = [p["revisa"]]
@@ -302,7 +362,11 @@ def _decisao(e, pausa, id_):
     for i in ([p["id"]] if pausa["tipo"] == "revisao" else p["depende"]):
         a_ler += [x for x in (passo(e.definicao, i).get("revisa"), i) if x and e.caminho_saida(x) and x not in a_ler]
     for i in a_ler:
-        linhas.append(f"  {e.caminho_saida(i)}")
+        documento = e.caminho_saida(i)
+        linhas.append(f"  {documento}")
+        if documento.is_file():
+            achados = sensiveis.achar(documento.read_text(encoding="utf-8", errors="replace"))
+            linhas += [f"    atenção: {x}" for x in sensiveis.descrever(documento.name, achados)]
         linhas += [f"    pendência: {x}" for x in e.passo(i)["pendencias"]]
         if e.progresso(i):
             linhas.append(f"    código para experimentar, até a sua decisão: {e.arvore}")

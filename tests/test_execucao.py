@@ -23,7 +23,7 @@ class TestExecucao(unittest.TestCase):
         self.d = json.loads(json.dumps(DEF))
 
     def criar(self, anexos=()):
-        return Execucao.criar("teste", self.d, "pedido", 5, anexos)
+        return Execucao.criar("teste", self.d, "pedido", 5, execucao.ler_anexos(anexos))
 
     def test_criar_copia_a_definicao(self):
         e = self.criar()
