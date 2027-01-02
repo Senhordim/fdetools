@@ -124,6 +124,20 @@ Na conversa, o Claude cuida destes comandos. Você também pode usá-los direto:
 
 `aprovar` e `rejeitar` só registram a decisão. Quem retoma o trabalho é `continuar`.
 
+### Veja os agentes trabalhando
+
+```bash
+.fdetools/fde board
+```
+
+O board abre uma página no navegador e se atualiza sozinho. Ele mostra:
+
+- quem está trabalhando, quem espera e quem terminou, com tempo e custo;
+- na `construcao`, a tarefa atual e a fase: programando, testando ou revisando;
+- quando a squad parou, o motivo e o comando para seguir.
+
+Clique em um passo para ver o resumo e as pendências. O board só mostra: aprovar e devolver continuam na conversa ou no terminal. `Ctrl+C` encerra o board, e as squads continuam.
+
 ### Quanto custa
 
 Uma execução de teste de cada squad, em projetos pequenos, em dezembro de 2026:
@@ -196,6 +210,8 @@ Para tarefas menores, use uma skill na conversa do Claude Code:
 | Vai entregar ou sair de férias | `/fde-handoff` |
 | Rodar, acompanhar ou criar squads | `/fde-squad` |
 
+Para acompanhar as squads no navegador, rode `.fdetools/fde board` no terminal.
+
 ## Criar uma squad
 
 O caminho mais simples é pedir: "cria uma squad para preparar a reunião semanal". O Claude pergunta o que falta, escreve os arquivos e valida.
@@ -266,6 +282,8 @@ Todos começam com `.fdetools/fde squad`:
 
 Com mais de uma execução aberta, informe o id mostrado ao começar: `.fdetools/fde squad status <id>`.
 
+O board é um comando à parte: `.fdetools/fde board`. Aceita `--porta N` e `--sem-abrir`, que só mostra o endereço.
+
 ### Ações e decisões
 
 ```bash
@@ -295,6 +313,7 @@ Com mais de uma execução aberta, informe o id mostrado ao começar: `.fdetools
 
 - O que os agentes leem é enviado ao modelo. **Confirme que o contrato do cliente permite.**
 - Registros e execuções ficam só na sua máquina e **sem backup**. O comando `git clean -fdx` apaga tudo.
+- O board só responde na sua máquina, em `127.0.0.1`, e não carrega nada da internet.
 - Não coloque senhas nem tokens nos pedidos, anexos ou registros.
 
 ### O que os agentes podem fazer

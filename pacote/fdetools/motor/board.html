@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Board · fdetools</title>
+<style>
+:root {
+  --fundo: #f5f6f4; --cartao: #ffffff; --texto: #1d2421; --fraco: #5b6660; --linha: #d5dad6;
+  --ativo: #0b6b57; --ativo-fundo: #e2f2ed; --pede: #8a4b00; --pede-fundo: #fdf0dc; --erro: #a3271f; --erro-fundo: #fbe9e7;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --fundo: #141817; --cartao: #1d2321; --texto: #e6ebe8; --fraco: #9daaa4; --linha: #36403c;
+    --ativo: #5fd0b3; --ativo-fundo: #17342d; --pede: #f2b765; --pede-fundo: #382a14; --erro: #f39a90; --erro-fundo: #3d201d;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--fundo); color: var(--texto); font: 15px/1.5 system-ui, sans-serif; }
+main { max-width: 1400px; margin: 0 auto; padding: 24px; }
+h1, h2, h3, p, ul, ol, dl, dd { margin: 0; }
+button, select { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--ativo); outline-offset: 2px; }
+.fraco { color: var(--fraco); }
+.texto { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+header { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: baseline; }
+h1 { font-size: 22px; }
+header .numeros { font-variant-numeric: tabular-nums; }
+header label { margin-left: auto; }
+select { max-width: 100%; padding: 4px 8px; background: var(--cartao); border: 1px solid var(--linha); border-radius: 6px; }
+.entrada { margin-top: 4px; max-width: 90ch; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+.aviso { margin-top: 20px; padding: 14px 16px; border-radius: 8px; background: var(--ativo-fundo); }
+.aviso h2 { font-size: 16px; color: var(--ativo); }
+.aviso.pede { background: var(--pede-fundo); } .aviso.pede h2 { color: var(--pede); }
+.aviso.erro { background: var(--erro-fundo); } .aviso.erro h2 { color: var(--erro); }
+.aviso .texto { max-height: 12em; overflow: auto; }
+code { font: 13px/1.5 ui-monospace, Menlo, monospace; overflow-wrap: anywhere; }
+.comandos { padding: 0; list-style: none; margin-top: 8px; }
+
+.fluxo { display: flex; gap: 28px; margin-top: 24px; overflow-x: auto; padding: 4px 4px 12px; }
+.coluna { flex: 1 0 190px; max-width: 300px; display: flex; flex-direction: column; justify-content: center; gap: 12px; position: relative; }
+.coluna + .coluna::before { content: "→"; position: absolute; left: -21px; top: 50%; transform: translateY(-50%); color: var(--fraco); }
+.passo { width: 100%; text-align: left; padding: 12px; cursor: pointer; background: var(--cartao); border: 1px solid var(--linha); border-radius: 8px; }
+.passo:hover { border-color: var(--fraco); }
+.passo[aria-pressed="true"] { border-color: var(--texto); box-shadow: 0 0 0 1px var(--texto); }
+.passo strong, .passo span { display: block; overflow-wrap: anywhere; }
+.passo .agente { font-size: 13px; color: var(--fraco); }
+.passo .estado { margin-top: 6px; font-size: 14px; font-variant-numeric: tabular-nums; }
+.rodando .estado, .rodando.estado { color: var(--ativo); font-weight: 600; }
+.esperando .estado { color: var(--pede); font-weight: 600; }
+.interrompido .estado { color: var(--erro); font-weight: 600; }
+.passo.rodando { background: var(--ativo-fundo); border-color: var(--ativo); }
+.passo.esperando { background: var(--pede-fundo); border-color: var(--pede); }
+.passo.pendente, .passo.pulado { background: transparent; }
+.pulso { display: inline-block; animation: pulso 1.6s ease-in-out infinite; }
+@keyframes pulso { 50% { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) { .pulso { animation: none; } }
+
+.detalhe { margin-top: 20px; padding: 20px; background: var(--cartao); border: 1px solid var(--linha); border-radius: 8px; }
+.detalhe h2 { font-size: 18px; }
+.detalhe h3 { font-size: 14px; margin: 16px 0 4px; }
+.detalhe .texto, .detalhe ul { max-width: 90ch; }
+.detalhe ul, .detalhe ol { padding-left: 22px; }
+.equipe { padding: 0 !important; list-style: none; }
+.equipe li { display: flex; flex-wrap: wrap; gap: 0 16px; font-variant-numeric: tabular-nums; }
+.equipe li span:first-child { min-width: 180px; }
+.vazio { margin-top: 15vh; text-align: center; }
+.vazio p { margin-top: 8px; }
+
+@media (max-width: 700px) {
+  main { padding: 16px; }
+  header label { margin-left: 0; width: 100%; }
+  .fluxo { flex-direction: column; gap: 26px; overflow: visible; }
+  .coluna { flex: none; max-width: none; }
+  .coluna + .coluna::before { content: "↓"; left: 50%; top: -24px; transform: none; }
+}
+</style>
+</head>
+<body>
+<main>
+  <div id="conexao" role="alert"></div>
+  <div id="tela"><p class="fraco">Carregando…</p></div>
+</main>
+<noscript>O board precisa de JavaScript.</noscript>
+<script>
+'use strict';
+const PASSO = {
+  pendente: ['○', 'na fila'], rodando: ['●', 'trabalhando'], concluido: ['✓', 'pronto'],
+  pulado: ['–', 'pulado'], esperando: ['⏸', 'parado aqui'], interrompido: ['✗', 'interrompido'],
+};
+const SITUACAO = {
+  rodando: 'em andamento', decisao: 'esperando você', falha: 'parou por falha', custo: 'parou no limite de custo',
+  interrompida: 'interrompida', parada: 'pronta para continuar', concluida: 'concluída', cancelada: 'cancelada',
+};
+const AVISO = {
+  decisao: ['pede', 'A squad espera a sua decisão', 'Responda na conversa do Claude Code ou use um destes comandos:'],
+  falha: ['erro', 'A squad parou por uma falha', 'Para tentar de novo:'],
+  custo: ['pede', 'A squad chegou ao limite de custo', 'Para seguir, com um novo limite total:'],
+  interrompida: ['erro', 'A execução foi interrompida', 'O que terminou está salvo. Para retomar:'],
+  parada: ['pede', 'Pronta para continuar', 'Para seguir:'],
+  concluida: ['', '✓ Concluída', ''],
+  cancelada: ['pede', 'Execução cancelada', ''],
+};
+const FASE = {
+  preparando: 'preparando a cópia isolada', conferindo: 'conferindo os testes que já existem',
+  programando: 'programando', testando: 'rodando os testes', revisando: 'revisando',
+};
+const tela = document.getElementById('tela');
+const conexao = document.getElementById('conexao');
+let execucao = null;   // a escolhida no seletor; sem escolha, o servidor decide
+let escolhido = null;  // o passo aberto; sem escolha, o que pede atenção
+let dados = null;
+let recebido = '';
+
+/** Cria um elemento. Texto sempre entra como texto: parte dele vem dos agentes. */
+function el(nome, atributos = {}, ...filhos) {
+  const e = document.createElement(nome);
+  for (const [k, v] of Object.entries(atributos)) {
+    if (k === 'onclick' || k === 'onchange') e[k] = v;
+    else if (v !== null && v !== undefined && v !== false) e.setAttribute(k, v);
+  }
+  e.append(...filhos.flat().filter((f) => f !== null && f !== undefined && f !== false));
+  return e;
+}
+
+const dolar = (v) => 'US$ ' + v.toFixed(2).replace('.', ',');
+
+function duracao(segundos) {
+  const s = Math.max(0, Math.floor(segundos));
+  if (s < 60) return `${s} s`;
+  if (s < 3600) return `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')} s`;
+  if (s < 86400) return `${Math.floor(s / 3600)} h ${Math.floor((s % 3600) / 60)} min`;
+  return `${Math.floor(s / 86400)} d`;
+}
+
+/** Um tempo que continua correndo na tela, sem redesenhar o resto. */
+function relogio(desde) {
+  return el('span', { 'data-desde': desde, style: 'display:inline' }, duracao(Date.now() / 1000 - desde));
+}
+
+function bater() {
+  for (const r of document.querySelectorAll('[data-desde]')) {
+    const texto = duracao(Date.now() / 1000 - Number(r.dataset.desde));
+    if (r.textContent !== texto) r.textContent = texto;
+  }
+}
+
+function estadoDoPasso(p) {
+  const [simbolo, nome] = PASSO[p.situacao] ?? ['?', p.situacao];
+  if (p.situacao === 'rodando') {
+    return [el('span', { class: 'pulso', style: 'display:inline-block', 'aria-hidden': 'true' }, simbolo), ' ',
+      p.fase ? FASE[p.fase.nome] ?? p.fase.nome : nome, ', há ', relogio(p.fase ? p.fase.inicio : p.inicio)];
+  }
+  const tempo = p.situacao === 'concluido' && p.inicio && p.fim && p.agente ? ` em ${duracao(p.fim - p.inicio)}` : '';
+  return [`${simbolo} ${nome}${tempo}`];
+}
+
+function cartao(p, aberto) {
+  const prontas = p.tarefas.filter((t) => t.situacao === 'pronta').length;
+  return el('button', { type: 'button', class: `passo ${p.situacao}`, 'data-foco': `passo-${p.id}`,
+    'aria-pressed': String(p.id === aberto), onclick: () => { escolhido = p.id; desenhar(); } },
+  el('strong', {}, p.id),
+  el('span', { class: 'agente' }, p.agente ?? 'sua decisão'),
+  el('span', { class: 'estado' }, estadoDoPasso(p)),
+  p.tarefas.length > 0 && el('span', { class: 'agente' }, `${prontas} de ${p.tarefas.length} tarefas prontas`),
+  p.custo > 0 && el('span', { class: 'agente' }, dolar(p.custo)));
+}
+
+function equipe(p) {
+  const fase = p.fase?.nome;
+  const linha = (nome, ativo) => el('li', { class: ativo ? 'rodando estado' : '' }, el('span', {}, nome),
+    ativo ? el('span', {}, `● ${FASE[fase]}, há `, relogio(p.fase.inicio)) : el('span', { class: 'fraco' }, '○ esperando'));
+  return [el('h3', {}, 'Quem está na tarefa'), el('ul', { class: 'equipe' },
+    linha(p.agente, fase === 'programando'),
+    linha('motor', ['preparando', 'conferindo', 'testando'].includes(fase)),
+    linha(p.revisor, fase === 'revisando'))];
+}
+
+function detalhe(p) {
+  const lista = (titulo, itens) => itens.length > 0 && [el('h3', {}, titulo), el('ul', {}, itens.map((i) => el('li', { class: 'texto' }, i)))];
+  const texto = (titulo, t) => t && [el('h3', {}, titulo), el('p', { class: 'texto' }, t)];
+  const marca = { pronta: '✓', rodando: '●', pendente: '○' };
+  const nome = { pronta: 'pronta', rodando: 'em andamento', pendente: 'na fila' };
+  return el('section', { class: 'detalhe', 'aria-label': `Detalhes de ${p.id}` },
+    el('h2', {}, p.id),
+    el('p', { class: 'fraco' }, p.agente ?? 'Decisão sua', p.revisa && `, revisa ${p.revisa}`,
+      p.depende.length > 0 && `. Depende de: ${p.depende.join(', ')}`),
+    texto('Pergunta', p.checkpoint),
+    p.fase && equipe(p),
+    p.tarefas.length > 0 && [el('h3', {}, 'Tarefas'), el('ol', {}, p.tarefas.map((t) => el('li', {},
+      `${marca[t.situacao] ?? '?'} ${t.titulo} `,
+      el('span', { class: 'fraco' }, `(${nome[t.situacao] ?? t.situacao}${t.voltas ? `, devolvida ${t.voltas}×` : ''})`))))],
+    texto('Resumo', p.resumo),
+    lista('Pendências', p.pendencias),
+    texto(p.voltas ? `Motivo da devolução (${p.voltas}ª)` : 'Motivo da devolução', p.critica),
+    p.documento && [el('h3', {}, 'Documento'), el('code', {}, p.documento)],
+    !p.resumo && !p.checkpoint && !p.tarefas.length && !p.critica
+      && el('p', { class: 'fraco', style: 'margin-top:12px' },
+        p.situacao === 'rodando' ? 'O resumo aparece quando o agente terminar.' : 'Ainda não há resultado.'));
+}
+
+function aviso(a) {
+  if (!AVISO[a.situacao]) return null;
+  const [classe, titulo, instrucao] = AVISO[a.situacao];
+  return el('section', { class: `aviso ${classe}` }, el('h2', {}, titulo), a.aviso && el('p', { class: 'texto' }, a.aviso),
+    a.comandos.length > 0 && [el('p', { class: 'fraco', style: 'margin-top:8px' }, instrucao),
+      el('ul', { class: 'comandos' }, a.comandos.map((c) => el('li', {}, el('code', {}, c))))]);
+}
+
+function passoAberto(a) {
+  const quando = (s) => a.passos.find((p) => p.situacao === s);
+  return a.passos.find((p) => p.id === escolhido) ?? quando('esperando') ?? quando('rodando') ?? quando('interrompido')
+    ?? a.passos.filter((p) => p.situacao === 'concluido' && p.agente).pop() ?? a.passos[0];
+}
+
+function desenhar() {
+  const a = dados.atual;
+  const foco = document.activeElement?.dataset?.foco;
+  const rolagem = document.querySelector('.fluxo')?.scrollLeft ?? 0;
+  if (!a) {
+    document.title = 'Board · fdetools';
+    tela.replaceChildren(el('div', { class: 'vazio' }, el('h1', {}, 'Nenhuma squad rodou ainda'),
+      el('p', {}, 'Peça na conversa do Claude Code, com /fde-squad, ou rode no terminal:'),
+      el('p', {}, el('code', {}, '.fdetools/fde squad rodar <squad> "pedido"')),
+      el('p', { class: 'fraco' }, 'Ela aparece aqui assim que começar.')));
+    return;
+  }
+  document.title = `${a.situacao === 'rodando' ? '●' : a.situacao === 'concluida' ? '✓' : '⏸'} ${a.squad} · ${SITUACAO[a.situacao]}`;
+  const aberto = passoAberto(a);
+  const colunas = [];
+  for (const p of a.passos) (colunas[p.coluna] ??= []).push(p);
+  tela.replaceChildren(
+    el('header', {}, el('h1', {}, a.squad),
+      el('span', { class: 'numeros' }, `${SITUACAO[a.situacao]} · ${dolar(a.custo)} de ${dolar(a.limite)} · começou há `, relogio(a.criada)),
+      el('label', {}, 'Execução ', el('select', { 'data-foco': 'seletor',
+        onchange: (ev) => { execucao = ev.target.value; escolhido = null; buscar(); } },
+      dados.execucoes.map((x) => el('option', { value: x.id, selected: x.id === a.id && '' }, `${x.id} (${SITUACAO[x.situacao]})`))))),
+    el('p', { class: 'entrada fraco', title: a.entrada }, a.entrada),
+    ...[aviso(a)].filter(Boolean),
+    el('div', { class: 'fluxo' }, colunas.map((c) => el('div', { class: 'coluna' }, c.map((p) => cartao(p, aberto.id))))),
+    detalhe(aberto));
+  document.querySelector('.fluxo').scrollLeft = rolagem;
+  if (foco) document.querySelector(`[data-foco="${CSS.escape(foco)}"]`)?.focus({ preventScroll: true });
+}
+
+let pedido = 0;
+async function buscar() {
+  const meu = ++pedido;
+  try {
+    const r = await fetch('/api/estado' + (execucao ? `?id=${encodeURIComponent(execucao)}` : ''), { signal: AbortSignal.timeout(5000) });
+    if (!r.ok) throw new Error(r.status);
+    const texto = await r.text();
+    if (meu !== pedido) return;  // a pessoa trocou de execução enquanto esta resposta vinha
+    conexao.replaceChildren();
+    if (texto !== recebido) {  // redesenhar à toa desfaria o texto que a pessoa selecionou
+      recebido = texto;
+      dados = JSON.parse(texto);
+      desenhar();
+    }
+  } catch {
+    if (meu === pedido && !conexao.hasChildNodes()) {
+      conexao.append(el('div', { class: 'aviso erro', style: 'margin:0 0 20px' }, el('h2', {}, 'O board foi encerrado'),
+        el('p', {}, 'O que está na tela pode estar desatualizado. Para voltar: ', el('code', {}, '.fdetools/fde board'))));
+    }
+  }
+}
+
+(async function acompanhar() {
+  await buscar();
+  setTimeout(acompanhar, 1000);
+})();
+setInterval(bater, 1000);
+</script>
+</body>
+</html>

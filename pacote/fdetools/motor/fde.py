@@ -125,6 +125,11 @@ def cmd_sessao(a):
     cmd_resumo(a)
 
 
+def cmd_board(a):
+    import board  # só aqui: os outros comandos não precisam de um servidor
+    board.servir(a.porta, abrir=not a.sem_abrir)
+
+
 def montar_parser():
     ap = argparse.ArgumentParser(prog=".fdetools/fde", description=__doc__)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -139,6 +144,8 @@ def montar_parser():
     comando(sub, "resumo", cmd_resumo, "ações abertas, por prazo", "--hoje")
     comando(sub, "decisao", cmd_decisao, "registra uma decisão", "texto", "--motivo", "--quem", "--origem")
     comando(sub, "sessao", cmd_sessao, "regras e situação, para o início da conversa")
+    comando(sub, "board", cmd_board, "mostra os agentes trabalhando, no navegador", "--porta").add_argument(
+        "--sem-abrir", action="store_true", help="só mostra o endereço")
     acao = sub.add_parser("acao", help="ações do projeto").add_subparsers(dest="sub", required=True)
     comando(acao, "add", cmd_acao_add, "registra uma ação", "texto", "--dono", "--prazo", "--origem")
     comando(acao, "feita", cmd_acao_feita, "conclui uma ação", "id")

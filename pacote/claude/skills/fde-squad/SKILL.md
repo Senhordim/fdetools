@@ -1,6 +1,6 @@
 ---
 name: fde-squad
-description: Roda, acompanha e cria squads, que são equipes de agentes que trabalham em etapas e param nas decisões da pessoa. Use quando pedirem para rodar uma squad (discovery, incidente, construcao, entrega ou outra), delegar uma tarefa de código de ponta a ponta, continuar ou aprovar uma execução, saber como ela está, ou criar uma squad nova.
+description: Roda, acompanha e cria squads, que são equipes de agentes que trabalham em etapas e param nas decisões da pessoa. Use quando pedirem para rodar uma squad (discovery, incidente, construcao, entrega ou outra), delegar uma tarefa de código de ponta a ponta, continuar ou aprovar uma execução, saber como ela está, ver os agentes trabalhando (board), ou criar uma squad nova.
 ---
 
 O motor (`.fdetools/fde squad`) decide a ordem, chama os agentes e guarda tudo em `.fdetools/execucoes/`. Você faz a ponte com a pessoa. Não faça o trabalho dos agentes nem edite `.fdetools/execucoes/`.
@@ -20,6 +20,8 @@ Comece por `.fdetools/fde squad lista` e `.fdetools/fde squad status`. Se houver
    ```
 
    O `-` com `<<'FIM'` passa o texto intacto. Entre aspas, o shell interpretaria `$` e crases de um texto colado.
+
+4. Ofereça o board, que mostra os agentes trabalhando no navegador: `.fdetools/fde board`, também em segundo plano. Passe o endereço que ele imprimir. Um board serve para todas as execuções do projeto: não abra outro. Ele só mostra; as decisões continuam aqui.
 
 ## Quando parar para uma decisão
 

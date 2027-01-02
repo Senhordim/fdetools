@@ -14,6 +14,7 @@ from pathlib import Path
 import agente
 import isolamento
 from agente import Resultado
+from execucao import carimbo
 from nucleo import AGENTES, RAIZ, Erro
 
 TEMPO_PROGRAMADOR = 1800
@@ -234,6 +235,11 @@ class _Construcao:
     def salvar(self):
         self.execucao.gravar_progresso(self.passo["id"], self.p)
 
+    def _fase(self, nome, tarefa=None):
+        """O que está acontecendo agora, para quem acompanha pelo board."""
+        self.p["fase"] = {"nome": nome, "tarefa": tarefa, "inicio": carimbo()} if nome else None
+        self.salvar()
+
     def git(self, *args, ok=True):
         # Caminhos explícitos: o .git da cópia é um arquivo que o agente alcança.
         return git(f"--git-dir={self.p['gitdir']}", f"--work-tree={self.arvore}", *args, cwd=self.arvore, ok=ok)
@@ -284,6 +290,7 @@ class _Construcao:
             return
         if comando:
             self.avisar(f"  preparando: {comando}")
+            self._fase("preparando")
             # Este comando tem rede. Se a cópia foi refeita no meio do caminho, ele não pode ver código de agente.
             self.git("checkout", "--quiet", "--force", "--detach", self.p["base"])
             codigo, saida = isolamento.rodar(comando, self.arvore, self.tmp, TEMPO_PREPARAR, rede=True)
@@ -300,6 +307,7 @@ class _Construcao:
         if self.p["conferido"]:
             return
         if self.plano["tem_testes"]:
+            self._fase("conferindo")
             codigo, saida = self._testar()
             if codigo and not self.estado["orientacao"]:
                 raise _Pausa("falha", "Os testes já falham antes de qualquer mudança. Eles rodam sem rede e "
@@ -342,6 +350,7 @@ class _Construcao:
             gasto, limite = self.execucao.custo(), self.execucao.estado["limite_usd"]
             if gasto >= limite:  # só aqui: parar antes da revisão desperdiçaria o que já foi programado
                 raise _Pausa("custo", f"A execução já gastou US$ {gasto:.2f}, e o limite é US$ {limite:.2f}.")
+            self._fase("programando", n)
             r = self._chamar(lambda: self._programar(n, tarefa))
             tarefa["resumo"], tarefa["pendencias"] = r.dados["resumo"], r.dados["pendencias"]
             self._anotar_refs()
@@ -351,18 +360,21 @@ class _Construcao:
             if not alterados and tarefa["pendencias"]:  # insistir só gastaria mais
                 avisos = "\n".join(f"- {p}" for p in tarefa["pendencias"])
                 raise _Pausa("falha", f"O programador não mudou nada na tarefa {n} ({tarefa['titulo']}) e avisou:\n{avisos}")
+            self._fase("testando", n)
             codigo, saida = self._testar()
             if codigo:
                 self._devolver(n, tarefa, "os testes falharam", f"O motor rodou os testes, e eles falharam (código {codigo}):\n{_fim(saida)}")
                 continue
             diff = self.pasta / f"t{n}-{tarefa['rodada']}.diff"
             diff.write_text(self._diff("--cached", self.p["topo"]) + "\n", encoding="utf-8")
+            self._fase("revisando", n)
             r = self._chamar(lambda: self._revisar(n, tarefa, diff))
             if r.dados["veredito"] == "reprovado":
                 motivos = "\n".join(f"- {m}" for m in r.dados["motivos"]) or r.dados["documento"]
                 self._devolver(n, tarefa, "o revisor reprovou", f"O revisor reprovou:\n{motivos}")
                 continue
             self._gravar(tarefa, alterados)
+            self._fase(None)
             self.avisar(f"✓ tarefa {n}: {tarefa['resumo']}")
             return
 

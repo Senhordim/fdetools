@@ -34,9 +34,9 @@ construcao · US$ 3,10 de 10,00 · 12 min            [execução ▾]
 ## Como funciona
 
 - `motor/board.py`: servidor da biblioteca padrão do Python. `motor/board.html`: uma página só, sem dependências nem acesso à internet.
-- A página pergunta o estado ao servidor a cada segundo. O servidor lê `definicao.json`, `estado.json` e `progresso.json`, que o motor já grava de forma atômica. Nunca escreve neles nem pega a trava da execução.
-- Motor morto: se o estado diz "rodando" e o processo de `trava.pid` não existe, o board mostra "interrompida" e o comando para continuar.
-- Mudança no motor: cada tarefa da `construcao` passa a registrar em `progresso.json` a fase (`programando`, `testando`, `revisando`) e quando ela começou. Execuções antigas, sem esse dado, mostram só "em andamento".
+- A página pergunta o estado ao servidor a cada segundo. O servidor lê `definicao.json`, `estado.json` e `progresso.json`, que o motor já grava de forma atômica. Nunca escreve neles.
+- Motor morto: se o estado diz "rodando" e o processo de `trava.pid` não existe ou não segura a trava (o sistema reaproveita números), o board mostra "interrompida" e o comando para continuar.
+- Mudança no motor: a `construcao` passa a registrar em `progresso.json` a fase (`preparando`, `conferindo`, `programando`, `testando`, `revisando`), a tarefa e quando ela começou. Execuções antigas, sem esse dado, mostram só "em andamento".
 - Segurança: escuta só em `127.0.0.1`, aceita só leitura e recusa pedidos com outro `Host`, para que um site aberto no navegador não leia os dados. Texto de agente entra na página como texto, nunca como HTML.
 - `board` entra nos comandos liberados do Claude Code, porque não gasta nem decide. A skill `fde-squad` oferece o board ao rodar uma squad. O README ganha uma seção.
 

@@ -164,6 +164,7 @@ test('permissões: consultar é livre, decidir pela pessoa pergunta', (t) => {
   rodar(d, ['init']);
   const p = lerJson(d, LOCAL).permissions;
   for (const c of ['lista', 'status', 'validar']) assert.ok(p.allow.includes(`Bash(.fdetools/fde squad ${c}:*)`), c);
+  assert.ok(p.allow.includes('Bash(.fdetools/fde board:*)'));
   for (const c of ['aprovar', 'rejeitar']) assert.ok(p.ask.includes(`Bash(.fdetools/fde squad ${c}:*)`), c);
   assert.ok(![...p.allow, ...p.ask].some((r) => /rodar|continuar/.test(r)));
 });

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { ErroDeUso } from './comum.js';
 
-const LIVRES = ['resumo', 'acao', 'decisao', 'squad lista', 'squad status', 'squad validar'];
+const LIVRES = ['resumo', 'acao', 'decisao', 'board', 'squad lista', 'squad status', 'squad validar'];
 const DA_PESSOA = ['squad aprovar', 'squad rejeitar']; // rodar e continuar seguem a regra normal: gastam dinheiro
 const regra = (c) => `Bash(.fdetools/fde ${c}:*)`;
 
