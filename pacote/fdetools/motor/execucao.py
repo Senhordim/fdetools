@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 import shutil
+import time
 from contextlib import contextmanager
 from datetime import date, datetime
 from pathlib import Path
@@ -11,6 +12,7 @@ from pathlib import Path
 from nucleo import BASE, EXECUCOES, REGISTROS, Erro
 
 TERMINADAS = ("concluida", "cancelada")
+ESPERA_TRAVA = 0.5  # segundos: o board segura a trava por um instante ao conferir se o motor está vivo
 
 
 def agora():
@@ -95,7 +97,7 @@ class Execucao:
             return cls(pasta, _ler_json(pasta / "definicao.json"), _ler_json(pasta / "estado.json"))
         except FileNotFoundError:
             raise Erro(f"Execução '{pasta.name}' não encontrada.") from None
-        except json.JSONDecodeError:
+        except ValueError:  # JSON inválido ou bytes que não são texto
             raise Erro(f"Os arquivos da execução '{pasta.name}' estão corrompidos.") from None
 
     @staticmethod
@@ -106,8 +108,8 @@ class Execucao:
         for p in sorted(EXECUCOES.glob("*/estado.json")):
             try:
                 achadas.append(Execucao.abrir(p.parent))
-            except Erro:
-                pass  # uma execução corrompida não pode travar as outras
+            except (Erro, OSError):
+                pass  # uma execução corrompida ou ilegível não pode travar as outras
         return achadas
 
     @staticmethod
@@ -121,11 +123,16 @@ class Execucao:
     def trava(self):
         """Um processo por vez. O sistema libera a trava se o processo morrer."""
         with open(self.pasta / "trava.pid", "a+", encoding="utf-8") as f:
-            try:
-                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            except OSError:
-                f.seek(0)
-                raise Erro(f"Esta execução já está em andamento (processo {f.read().strip()}).") from None
+            limite = time.monotonic() + ESPERA_TRAVA
+            while True:
+                try:
+                    fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    break
+                except OSError:
+                    if time.monotonic() > limite:
+                        f.seek(0)
+                        raise Erro(f"Esta execução já está em andamento (processo {f.read().strip()}).") from None
+                    time.sleep(0.02)
             f.truncate(0)
             f.write(str(os.getpid()))
             f.flush()

@@ -32,6 +32,7 @@ header label { margin-left: auto; }
 select { max-width: 100%; padding: 4px 8px; background: var(--cartao); border: 1px solid var(--linha); border-radius: 6px; }
 .entrada { margin-top: 4px; max-width: 90ch; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 
+.outra { display: block; margin-top: 12px; padding: 6px 12px; text-align: left; overflow-wrap: anywhere; cursor: pointer; color: var(--pede); background: var(--pede-fundo); border: 1px solid var(--pede); border-radius: 6px; }
 .aviso { margin-top: 20px; padding: 14px 16px; border-radius: 8px; background: var(--ativo-fundo); }
 .aviso h2 { font-size: 16px; color: var(--ativo); }
 .aviso.pede { background: var(--pede-fundo); } .aviso.pede h2 { color: var(--pede); }
@@ -182,6 +183,7 @@ function equipe(p) {
 function detalhe(p) {
   const lista = (titulo, itens) => itens.length > 0 && [el('h3', {}, titulo), el('ul', {}, itens.map((i) => el('li', { class: 'texto' }, i)))];
   const texto = (titulo, t) => t && [el('h3', {}, titulo), el('p', { class: 'texto' }, t)];
+  const antes = p.anterior ? ' da versão anterior' : '';
   const marca = { pronta: '✓', rodando: '●', pendente: '○' };
   const nome = { pronta: 'pronta', rodando: 'em andamento', pendente: 'na fila' };
   return el('section', { class: 'detalhe', 'aria-label': `Detalhes de ${p.id}` },
@@ -193,10 +195,10 @@ function detalhe(p) {
     p.tarefas.length > 0 && [el('h3', {}, 'Tarefas'), el('ol', {}, p.tarefas.map((t) => el('li', {},
       `${marca[t.situacao] ?? '?'} ${t.titulo} `,
       el('span', { class: 'fraco' }, `(${nome[t.situacao] ?? t.situacao}${t.voltas ? `, devolvida ${t.voltas}×` : ''})`))))],
-    texto('Resumo', p.resumo),
-    lista('Pendências', p.pendencias),
+    texto('Resumo' + antes, p.resumo),
+    lista('Pendências' + antes, p.pendencias),
     texto(p.voltas ? `Motivo da devolução (${p.voltas}ª)` : 'Motivo da devolução', p.critica),
-    p.documento && [el('h3', {}, 'Documento'), el('code', {}, p.documento)],
+    p.documento && [el('h3', {}, 'Documento' + antes), el('code', {}, p.documento)],
     !p.resumo && !p.checkpoint && !p.tarefas.length && !p.critica
       && el('p', { class: 'fraco', style: 'margin-top:12px' },
         p.situacao === 'rodando' ? 'O resumo aparece quando o agente terminar.' : 'Ainda não há resultado.'));
@@ -208,6 +210,19 @@ function aviso(a) {
   return el('section', { class: `aviso ${classe}` }, el('h2', {}, titulo), a.aviso && el('p', { class: 'texto' }, a.aviso),
     a.comandos.length > 0 && [el('p', { class: 'fraco', style: 'margin-top:8px' }, instrucao),
       el('ul', { class: 'comandos' }, a.comandos.map((c) => el('li', {}, el('code', {}, c))))]);
+}
+
+function trocar(id) {
+  execucao = id;
+  escolhido = null;
+  buscar();
+}
+
+/** As outras execuções paradas à espera da pessoa. */
+function outras(a) {
+  return dados.execucoes.filter((x) => x.id !== a.id && ['decisao', 'falha', 'custo'].includes(x.situacao))
+    .map((x) => el('button', { type: 'button', class: 'outra', 'data-foco': `outra-${x.id}`, onclick: () => trocar(x.id) },
+      `⏸ ${x.id}: ${SITUACAO[x.situacao]}. Ver`));
 }
 
 function passoAberto(a) {
@@ -236,10 +251,10 @@ function desenhar() {
     el('header', {}, el('h1', {}, a.squad),
       el('span', { class: 'numeros' }, `${SITUACAO[a.situacao]} · ${dolar(a.custo)} de ${dolar(a.limite)} · começou há `, relogio(a.criada)),
       el('label', {}, 'Execução ', el('select', { 'data-foco': 'seletor',
-        onchange: (ev) => { execucao = ev.target.value; escolhido = null; buscar(); } },
+        onchange: (ev) => trocar(ev.target.value) },
       dados.execucoes.map((x) => el('option', { value: x.id, selected: x.id === a.id && '' }, `${x.id} (${SITUACAO[x.situacao]})`))))),
     el('p', { class: 'entrada fraco', title: a.entrada }, a.entrada),
-    ...[aviso(a)].filter(Boolean),
+    ...outras(a), ...[aviso(a)].filter(Boolean),
     el('div', { class: 'fluxo' }, colunas.map((c) => el('div', { class: 'coluna' }, c.map((p) => cartao(p, aberto.id))))),
     detalhe(aberto));
   document.querySelector('.fluxo').scrollLeft = rolagem;
@@ -249,8 +264,11 @@ function desenhar() {
 let pedido = 0;
 async function buscar() {
   const meu = ++pedido;
+  // Sem escolha, fica na execução da tela até ela acabar: não pula para outra justo quando esta pede uma decisão.
+  const aberta = dados?.atual && !['concluida', 'cancelada'].includes(dados.atual.situacao) ? dados.atual.id : null;
+  const qual = execucao ?? aberta;
   try {
-    const r = await fetch('/api/estado' + (execucao ? `?id=${encodeURIComponent(execucao)}` : ''), { signal: AbortSignal.timeout(5000) });
+    const r = await fetch('/api/estado' + (qual ? `?id=${encodeURIComponent(qual)}` : ''), { signal: AbortSignal.timeout(5000) });
     if (!r.ok) throw new Error(r.status);
     const texto = await r.text();
     if (meu !== pedido) return;  // a pessoa trocou de execução enquanto esta resposta vinha

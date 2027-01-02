@@ -3,6 +3,7 @@ import fcntl
 import json
 import os
 import socket
+import threading
 import time
 import webbrowser
 from datetime import datetime
@@ -30,14 +31,19 @@ def retrato(id_=None):
     vistas = []
     for e in reversed(Execucao.todas()):
         try:
-            vistas.append(_detalhes(e))
-        except (KeyError, TypeError, ValueError, AttributeError, OSError, StopIteration):
+            vistas.append(_detalhes(_atualizada(e)))
+        except (Erro, KeyError, TypeError, ValueError, AttributeError, OSError, StopIteration):
             pass  # incompleta ou apagada no meio da leitura: as outras continuam
     vistas.sort(key=lambda v: v["criada"], reverse=True)
     atual = (next((v for v in vistas if v["id"] == id_), None)
              or next((v for v in vistas if v["situacao"] == "rodando"), None)
              or next(iter(vistas), None))
     return {"execucoes": [{c: v[c] for c in ("id", "squad", "situacao")} for v in vistas], "atual": atual}
+
+
+def _atualizada(e):
+    """Lê de novo se o motor parece morto: ele pode ter gravado o fim e saído durante a leitura."""
+    return Execucao.abrir(e.pasta) if _situacao(e) in ("interrompida", "parada") else e
 
 
 def _detalhes(e):
@@ -49,7 +55,7 @@ def _detalhes(e):
             colunas[p["id"]] = 1 + max((colunas.get(d, 0) for d in p["depende"]), default=-1)
     return {
         "id": e.estado["id"], "squad": e.estado["squad"], "entrada": e.estado["entrada"], "situacao": situacao,
-        "criada": _instante(e.estado["criada"]), "custo": round(e.custo(), 6), "limite": e.estado["limite_usd"],
+        "criada": datetime.fromisoformat(e.estado["criada"]).timestamp(), "custo": round(e.custo(), 6), "limite": e.estado["limite_usd"],
         "aviso": pausa.get("mensagem"), "comandos": _comandos(e, situacao),
         "passos": [_passo(e, p, colunas[p["id"]], situacao) for p in e.definicao["passos"]],
     }
@@ -115,6 +121,7 @@ def _passo(e, p, coluna, situacao):
         "inicio": _instante(s["inicio"]), "fim": _instante(s["fim"]), "custo": e.custo_do_passo(p["id"]),
         "resumo": s["resumo"], "pendencias": s["pendencias"], "voltas": s["voltas"], "critica": s["critica"],
         "documento": str(documento) if documento else None,
+        "anterior": s["situacao"] != "concluido" and not (agora == "esperando" and pausa["tipo"] == "revisao"),
         "fase": {**fase, "inicio": _instante(fase["inicio"])} if fase else None,
         "tarefas": [_tarefa(t, bool(fase) and fase["tarefa"] == n) for n, t in enumerate(progresso.get("tarefas", []), 1)],
     }
@@ -176,7 +183,8 @@ def servir(porta=None, abrir=True):
         try:
             print(f"Board em {endereco}\nPara encerrar: Ctrl+C. As squads não param.", flush=True)
             if abrir:
-                webbrowser.open(endereco)
+                # à parte: um navegador de terminal só devolve o controle ao fechar
+                threading.Thread(target=webbrowser.open, args=(endereco,), daemon=True).start()
             servidor.serve_forever()
         except KeyboardInterrupt:
             print("\nBoard encerrado. Se há uma squad rodando, ela continua.")

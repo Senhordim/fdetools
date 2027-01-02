@@ -1,4 +1,4 @@
-import http.client, json, os, re, signal, socket, subprocess, sys, time, unittest
+import fcntl, http.client, json, os, re, signal, socket, subprocess, sys, threading, time, unittest
 from unittest import mock
 from apoio import ComWorkspace
 from apoio_construcao import ComConstrucao, REPROVA, faz
@@ -127,9 +127,12 @@ class TestRetrato(ComBoard):
         self.assertEqual(self.board.retrato()["atual"]["id"], nova.estado["id"])
 
     def test_corrompida_nao_derruba_as_outras(self):
-        ruim, incompleta, boa = (self.criar_execucao() for _ in range(3))
+        ruim, incompleta, binaria, sem_data, fechada, boa = (self.criar_execucao() for _ in range(6))
         (ruim.pasta / "estado.json").write_text("{")
         (incompleta.pasta / "estado.json").write_text("{}")
+        (binaria.pasta / "estado.json").write_bytes(b'{"id": "\xff"}')
+        sem_data.estado["criada"] = None; sem_data.salvar()
+        (fechada.pasta / "estado.json").chmod(0)
         self.assertEqual([x["id"] for x in self.board.retrato()["execucoes"]], [boa.estado["id"]])
 
     def test_resposta_so_muda_quando_algo_muda(self):
@@ -138,7 +141,33 @@ class TestRetrato(ComBoard):
         antes = self.board.retrato(); time.sleep(1.1)
         self.assertEqual(self.board.retrato(), antes)
 
-    def test_nao_mexe_na_execucao_nem_impede_o_motor(self):
+    def test_motor_espera_o_board_terminar_de_olhar_a_trava(self):
+        e = self.criar_execucao()
+        olhando = open(e.pasta / "trava.pid", "w")
+        fcntl.flock(olhando, fcntl.LOCK_SH)
+        threading.Timer(0.15, olhando.close).start()
+        with e.trava():
+            with self.assertRaisesRegex(self.nucleo.Erro, "em andamento"), e.trava():
+                pass
+
+    def test_motor_que_termina_durante_a_leitura_nao_parece_interrompido(self):
+        e = self.criar_execucao(); self.morta(e)
+        original = self.board._motor_vivo
+
+        def terminar(alvo):
+            e.estado["situacao"] = "concluida"; e.salvar()
+            return original(alvo)
+        with mock.patch.object(self.board, "_motor_vivo", terminar):
+            self.assertEqual(self.board.retrato()["atual"]["situacao"], "concluida")
+
+    def test_resultado_de_uma_versao_devolvida_e_marcado_como_anterior(self):
+        self.fde("squad", "rodar", "t", "p")
+        self.assertFalse(self.passo(self.board.retrato(), "c")["anterior"])
+        self.fde("squad", "rejeitar", "--motivo", "MOTIVO")
+        c = self.passo(self.board.retrato(), "c")
+        self.assertEqual((c["anterior"], c["critica"]), (True, "MOTIVO"))
+
+    def test_nao_mexe_na_execucao(self):
         e = self.criar_execucao()
         with e.trava():
             antes = {p: p.read_bytes() for p in e.pasta.rglob("*") if p.is_file()}
@@ -178,7 +207,12 @@ class TestConstrucaoNoBoard(ComConstrucao, ComBoard):
         self.comecar(); self.importar()
         caminho = self.exec / "construir/progresso.json"
         p = json.loads(caminho.read_text()); p.pop("fase"); caminho.write_text(json.dumps(p))
-        self.assertIsNone(self.passo(self.board.retrato(), "construir")["fase"])
+        e = self.execucao.Execucao.abrir(self.exec)
+        with e.trava():
+            e.estado["pausa"] = None
+            e.passo("construir").update(situacao="rodando"); e.salvar()
+            c = self.passo(self.board.retrato(), "construir")
+        self.assertEqual((c["situacao"], c["fase"]), ("rodando", None))
 
 
 class TestServidor(ComBoard):
@@ -235,6 +269,19 @@ class TestServidor(ComBoard):
         _, primeira = self.subir()
         _, segunda = self.subir()
         self.assertNotEqual(primeira, segunda)
+
+    def test_navegador_que_prende_o_terminal_nao_impede_a_pagina(self):
+        self.importar()
+        porta, respostas = self.livre(), []
+
+        def navegador(endereco):
+            respostas.append(self.pedir(porta)[0])
+            os.kill(os.getpid(), signal.SIGINT)
+        antigo = signal.signal(signal.SIGINT, signal.default_int_handler)
+        self.addCleanup(signal.signal, signal.SIGINT, antigo)
+        with mock.patch.object(self.board.webbrowser, "open", navegador), mock.patch("builtins.print"):
+            self.board.servir(str(porta))
+        self.assertEqual(respostas, [200])
 
     def test_porta_invalida(self):
         for porta in ("0", "70000", "x"):

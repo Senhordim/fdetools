@@ -27,7 +27,7 @@ construcao · US$ 3,10 de 10,00 · 12 min            [execução ▾]
 - Passos em colunas, pela ordem de dependência. Os que rodam em paralelo ficam na mesma coluna.
 - Cada passo mostra agente, situação, tempo e custo. Ao clicar: resumo, pendências, devoluções e caminho do documento.
 - Parada para decisão, falha ou limite de custo aparece em destaque no topo, com o motivo e o comando para seguir.
-- Abre na execução que está rodando; sem nenhuma, na mais recente. O seletor lista as outras.
+- Abre na execução que está rodando; sem nenhuma, na mais recente. Fica nela até ela acabar ou a pessoa trocar. O seletor lista as outras, e as que esperam a pessoa aparecem no topo.
 - Sem execuções, a página explica como começar uma e passa a mostrá-la quando surgir.
 - Cada situação tem símbolo e texto, não só cor. Segue o tema claro ou escuro do sistema.
 
