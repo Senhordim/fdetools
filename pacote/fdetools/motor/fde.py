@@ -35,30 +35,32 @@ def ler_acoes():
 
 
 def _celulas(linha):
-    return [c.replace("\\|", "|").strip() for c in re.split(r"(?<!\\)\|", re.sub(r"^\||(?<!\\)\|$", "", linha.strip()))]
+    return [c.replace("\\|", "|").strip().strip("*") for c in re.split(r"(?<!\\)\|", re.sub(r"^\||(?<!\\)\|$", "", linha.strip()))]
 
 
 def ler_acessos():
     """Devolve (sistemas da tabela de projeto.md, linhas fora do formato). As colunas são achadas pelo nome."""
     sistemas, ilegiveis, colunas = [], [], None
-    for linha in (REGISTROS / "projeto.md").read_text(encoding="utf-8").splitlines():
-        if not linha.lstrip().startswith("|"):
+    texto = (REGISTROS / "projeto.md").read_text(encoding="utf-8", errors="replace")
+    texto = re.sub(r"<!--.*?-->|^ {0,3}(```|~~~).*?^ {0,3}\1", "", texto, flags=re.S | re.M)  # exemplos não contam
+    for linha in texto.splitlines():
+        if "|" not in linha:
             colunas = None
             continue
         celulas = _celulas(linha)
         if colunas is None:
-            colunas = [c.strip("*_ ").lower() for c in celulas]
+            colunas = [{"sistemas": "sistema", "acessos": "acesso"}.get(c.lower(), c.lower()) for c in celulas]
             continue
         if not {"sistema", "acesso"} <= set(colunas) or not "".join(celulas).strip(":- "):
             continue
         x = dict(zip(colunas, celulas))
         desde = x.get("desde", "").lower()
         try:
-            x["desde"] = None if desde in ("", "-", "a confirmar") else validar_data(desde)
+            x["desde"] = None if desde in ("", "-", "–", "—", "a confirmar") else validar_data(desde)
         except Erro:
             x["desde"] = ""
-        x["acesso"] = x.get("acesso", "").lower() or "a confirmar"
-        if len(celulas) != len(colunas) or x["acesso"] not in ACESSOS or x["desde"] == "" or not x["sistema"]:
+        x["acesso"] = x.get("acesso", "fora").lower() or "a confirmar"  # a linha pode acabar antes das últimas colunas
+        if len(celulas) > len(colunas) or x["acesso"] not in ACESSOS or x["desde"] == "" or not x["sistema"]:
             ilegiveis.append(linha)
         else:
             sistemas.append(x)

@@ -179,6 +179,12 @@ def tem_barrados(execucao, passo_id):
     return any(t.get("barrados") for t in (execucao.progresso(passo_id) or {}).get("tarefas", []))
 
 
+def _visivel(arquivo):
+    """O nome como pode aparecer em mensagens e no estado: sem valor sensível, quebra de linha nem byte inválido."""
+    texto = os.fsencode(arquivo).decode("utf-8", "replace")
+    return sensiveis.limpar("".join(c if c.isprintable() else "?" for c in texto))
+
+
 def _marca(achado):
     """Reconhece o mesmo segredo depois, sem guardá-lo."""
     return hashlib.sha256(f"{achado.tipo}\0{achado.valor}".encode()).hexdigest()[:20]
@@ -382,7 +388,7 @@ class _Construcao:
             gasto, limite = self.execucao.custo(), self.execucao.estado["limite_usd"]
             if gasto >= limite:  # só aqui: parar antes da revisão desperdiçaria o que já foi programado
                 raise _Pausa("custo", f"A execução já gastou US$ {gasto:.2f}, e o limite é US$ {limite:.2f}.")
-            liberada = tarefa.pop("liberada", False)
+            liberada = tarefa.get("liberada") and not self.estado["orientacao"]  # até ficar pronta ou ser devolvida
             if not liberada:
                 self._fase("programando", n)
                 r = self._chamar(lambda: self._programar(n, tarefa))
@@ -390,8 +396,9 @@ class _Construcao:
                 self._anotar_refs()
             self._desfazer_repositorios(tarefa)
             self._separar_mudancas()
-            alterados = [a for a in self._diff("--cached", "--name-only", "--no-renames", "-z", self.p["topo"]).split("\0") if a]
+            alterados = self._alterados()
             if liberada and not alterados:
+                del tarefa["liberada"]
                 continue  # a cópia foi refeita, e o trabalho se perdeu
             if not alterados and tarefa["pendencias"]:  # insistir só gastaria mais
                 avisos = "\n".join(f"- {p}" for p in tarefa["pendencias"])
@@ -411,7 +418,7 @@ class _Construcao:
                 motivos = "\n".join(f"- {m}" for m in r.dados["motivos"]) or r.dados["documento"]
                 self._devolver(n, tarefa, "o revisor reprovou", f"O revisor reprovou:\n{motivos}")
                 continue
-            self._gravar(tarefa, alterados)
+            self._gravar(tarefa, [_visivel(a) for a in alterados])
             self._fase(None)
             self.avisar(f"✓ tarefa {n}: {tarefa['resumo']}")
             return
@@ -514,28 +521,48 @@ class _Construcao:
         self.git("read-tree", self.p["topo"])
         self.git("add", "--all", "--", ".", *fora)
 
-    def _novos_sensiveis(self, antes, depois, arquivos):
-        """[(arquivo, achados)] que não existiam antes em nenhum dos arquivos alterados. Para `depois`, ":0" é o índice."""
+    def _alterados(self, *opcoes):
+        """Nomes que mudaram desde o último commit, como o git os guarda: podem não ser UTF-8."""
+        nomes = self.git("diff", "--no-ext-diff", "--cached", "--name-only", "--no-renames", "-z", *opcoes, self.p["topo"], bruto=True)
+        return [os.fsdecode(n) for n in nomes.split(b"\0") if n]
+
+    def _conferir_sensiveis(self, alterados):
+        """(achados novos, arquivos que não são texto). Um valor que já existia em algum dos arquivos não é novo."""
         def ler(versao, arquivo):
             dados = self.git("cat-file", "blob", f"{versao}:{arquivo}", ok=False, bruto=True)
-            aberto = sensiveis.abrir(dados) if dados else None
-            return sensiveis.achar(aberto[0]) if aberto else []
-        novos = [(a, x) for a, x in ((a, ler(depois, a)) for a in arquivos) if x]
-        if not novos:
-            return []
-        velhos = {(x.tipo, x.valor) for a in arquivos for x in ler(antes, a)}
-        novos = [(a, [x for x in lista if (x.tipo, x.valor) not in velhos]) for a, lista in novos]
-        return [(a, lista) for a, lista in novos if lista]
+            if dados is None:
+                return [], False
+            aberto = sensiveis.abrir(dados)
+            if aberto:
+                return sensiveis.achar(aberto[0]), True
+            # Não é texto: ainda dá para reconhecer uma chave, mas não para dizer que está limpo.
+            return [x for x in sensiveis.achar(dados.decode("latin-1")) if x.grupo == "segredo"], False
+        novos, opacos = [], []
+        for n, arquivo in enumerate(self._alterados("--diff-filter=d"), 1):
+            no_nome = sensiveis.achar(arquivo)
+            if no_nome:
+                novos.append((f"nome de arquivo ({_visivel(arquivo)})", no_nome))
+            achados, texto = ler(":0", arquivo)
+            if achados:
+                novos.append((_visivel(arquivo), achados))
+            if not texto:
+                opacos.append(_visivel(arquivo))
+        if novos:
+            velhos = {(x.tipo, x.valor) for a in alterados for x in ler(self.p["topo"], a)[0]}
+            velhos |= {(x.tipo, x.valor) for a in self._alterados("--diff-filter=a") for x in sensiveis.achar(a)}
+            novos = [(a, [x for x in lista if (x.tipo, x.valor) not in velhos]) for a, lista in novos]
+        return [(a, lista) for a, lista in novos if lista], opacos
 
     def _barrar_segredos(self, n, tarefa, alterados):
         """Um segredo no commit fica no histórico para sempre: a tarefa volta antes de gastar com testes e revisão."""
+        novos, tarefa["opacos"] = self._conferir_sensiveis(alterados)
+        tarefa["sensiveis"] = [linha for a, lista in novos for linha in sensiveis.descrever(a, lista)]
         aceitos = self.p.get("aceitos", [])
-        achados = [(a, [x for x in lista if x.grupo == "segredo" and _marca(x) not in aceitos])
-                   for a, lista in self._novos_sensiveis(self.p["topo"], ":0", alterados)]
-        linhas = [linha for a, lista in achados for linha in sensiveis.descrever(a, lista)]
+        barrados = [(a, [x for x in lista if x.grupo == "segredo" and _marca(x) not in aceitos]) for a, lista in novos]
+        linhas = [linha for a, lista in barrados for linha in sensiveis.descrever(a, lista)]
         if not linhas:
             return False
-        tarefa["barrados"] = [{"marca": m} for m in dict.fromkeys(_marca(x) for _, lista in achados for x in lista)]
+        tarefa["barrados"] = [{"marca": m} for m in dict.fromkeys(_marca(x) for _, lista in barrados for x in lista)]
         self._devolver(n, tarefa, "o código tem dados sensíveis",
                        "O código novo tem o que parece ser um segredo, e ele não pode ir para o repositório:\n"
                        + "\n".join(f"- {linha}" for linha in linhas)
@@ -544,6 +571,7 @@ class _Construcao:
 
     def _devolver(self, n, tarefa, motivo, critica):
         tarefa["critica"] = critica
+        tarefa.pop("liberada", None)
         tarefa["voltas"] += 1
         esgotou = tarefa["voltas"] > VOLTAS
         if esgotou:
@@ -584,11 +612,16 @@ class _Construcao:
             extras += [a for a in t["alterados"] if a not in previstos]
         if extras:
             linhas += ["", "## Arquivos que não estavam no plano", "", *[f"- `{a}`" for a in dict.fromkeys(extras)]]
-        mudaram = [a for a in self._diff("--name-only", "--no-renames", "-z", self.p["base"], self.p["topo"]).split("\0") if a]
-        sensivel = [x for a, lista in self._novos_sensiveis(self.p["base"], self.p["topo"], mudaram) for x in sensiveis.descrever(a, lista)]
+        # Por tarefa, e não só o resultado: o que uma grava e outra apaga continua no histórico da branch.
+        sensivel = [f"{x} (tarefa {n})" for n, t in enumerate(tarefas, 1) for x in t.get("sensiveis", [])]
+        opacos = list(dict.fromkeys(a for t in tarefas for a in t.get("opacos", [])))
         if sensivel:
-            linhas += ["", "## Dados sensíveis no código novo", "", "Confira se são fictícios antes de enviar a branch.", "",
-                       *[f"- {x}" for x in sensivel]]
+            linhas += ["", "## Dados sensíveis nos commits", "", "Confira se são fictícios antes de enviar a branch. Apagar em outro commit não os tira do histórico.",
+                       "", *[f"- {x}" for x in sensivel]]
+        if opacos:
+            resto = [f"- e mais {len(opacos) - 20}"] if len(opacos) > 20 else []
+            linhas += ["", "## Arquivos não conferidos", "", "Não são texto, e o motor não sabe dizer se têm dados sensíveis.", "",
+                       *[f"- `{a}`" for a in opacos[:20]], *resto]
         pendencias = list(dict.fromkeys(p for t in tarefas for p in t["pendencias"]))
         if pendencias:
             linhas += ["", "## Avisos do programador", "", *[f"- {p}" for p in pendencias]]

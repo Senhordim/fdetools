@@ -107,6 +107,15 @@ class TestEntradas(ComWorkspace):
             self.assertEqual(self.guarda("Bash", command=c), "ask", c)
         self.assertIsNone(self.guarda("Bash", command=".fdetools/fde squad rodar t - --mascarar"))
 
+    def test_resumo_e_pendencia_de_agente_saem_sem_os_valores(self):
+        self.roteiro({"a": [{"dados": {"resumo": f"cliente {CPF}", "pendencias": [f"revogar {AWS}"]}}]})
+        s = self.s("rodar", "t", "p") + self.s("status")
+        self.assertIn("revogar [CHAVE-1]", s); self.assertIn("cliente [CPF-1]", s)
+        self.assertNotIn(AWS, json.dumps(self.estado())); self.assertNotIn(CPF, json.dumps(self.estado()))
+
+    def test_anexo_inexistente_nao_repete_o_valor_do_nome(self):
+        self.assertIn("não encontrado", self.s("rodar", "t", "p", "--anexo", f"/x/ficha {CPF}.txt", ok=False))
+
     def test_documento_a_aprovar_com_dado_gera_aviso(self):
         self.roteiro({"a": [{"dados": {"documento": f"# Doc\n\ncliente {CPF}"}}]})
         self.assertIn("atenção: v1.md, linha 3: CPF", self.s("rodar", "t", "p"))

@@ -9,6 +9,7 @@ from contextlib import contextmanager
 from datetime import date, datetime
 from pathlib import Path
 
+import sensiveis
 from nucleo import BASE, EXECUCOES, REGISTROS, Erro
 
 TERMINADAS = ("concluida", "cancelada")
@@ -212,5 +213,5 @@ class Execucao:
 def ler_anexos(caminhos):
     for c in caminhos:
         if not Path(c).expanduser().is_file():
-            raise Erro(f"Anexo não encontrado ou não é um arquivo: {c}")
+            raise Erro(f"Anexo não encontrado ou não é um arquivo: {sensiveis.limpar(c)}")
     return [(Path(c).name, Path(c).expanduser().read_bytes()) for c in caminhos]

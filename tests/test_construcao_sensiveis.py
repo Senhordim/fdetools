@@ -1,5 +1,5 @@
 import json, unittest
-from apoio_construcao import ComConstrucao, faz, teste
+from apoio_construcao import TESTAR, ComConstrucao, faz, teste
 from exemplos import AWS, CHAVES, CPF
 
 OUTRA = CHAVES["chave do GitHub"][0]
@@ -93,6 +93,46 @@ class TestSensiveisNoCommit(ComConstrucao):
         pedido = self.chamadas("construir-t1")[1]["pedido"]
         self.assertIn('pasta ç "a".txt, linha 1: chave da AWS', pedido)
         self.assertIn("link, linha 1: chave da AWS", pedido)
+
+    def test_chave_no_nome_do_arquivo_barra_sem_repetir(self):
+        ruim = faz(1, comandos=[f"echo 'K={AWS}' > {AWS}.txt", f"echo ok > x{OUTRA}.txt"])
+        self.comecar({"construir-t1": [ruim, faz(1, comandos=["rm *.txt"])]}, tarefas=1)
+        pedido = self.chamadas("construir-t1")[1]["pedido"]
+        self.assertIn("nome de arquivo", pedido)
+        self.assertIn("chave do GitHub", pedido)
+        self.assertNotIn(AWS, self.tudo()); self.assertNotIn(OUTRA, self.tudo())
+
+    def test_titulo_com_chave_vira_commit_com_marcador(self):
+        t = {"titulo": f"Trocar {AWS}", "descricao": "D", "pronto_quando": "P", "arquivos": []}
+        self.comecar({"plano": [{"dados": {"tarefas": [t], "tem_testes": True, "comandos": {"preparar": "", "testar": TESTAR}}}]}, tarefas=1)
+        self.assertEqual(self.titulos(), ["Trocar [CHAVE-1]"])
+        self.assertNotIn(AWS, json.dumps(self.progresso()) + self.relatorio())
+
+    def test_binario_com_chave_barra_e_sem_chave_aparece_como_nao_conferido(self):
+        com_chave, sem = faz(1, comandos=[f"printf 'K=%s\\0' {AWS} > d.bin"]), faz(1, comandos=["printf 'a\\0b' > d.bin"])
+        self.comecar({"construir-t1": [com_chave, sem]}, tarefas=1)
+        self.assertEqual(self.quantas("construir-t1"), 2)
+        self.assertRegex(self.relatorio(), "(?s)não (foram )?conferid.*d.bin")
+
+    def test_nome_com_retorno_de_carro_e_conferido(self):
+        ruim = faz(1, comandos=[f"printf 'K={AWS}' > \"$(printf 'a\\rb.txt')\""])
+        self.comecar({"construir-t1": [ruim, faz(1, comandos=["rm a*b.txt"])]}, tarefas=1)
+        self.assertEqual(self.quantas("construir-t1"), 2)
+
+    def test_relatorio_lembra_o_que_ficou_so_no_historico(self):
+        self.comecar({"construir-t1": [com(CPF)], "construir-t2": [faz(2, comandos=["printf 'V = 1\\n' > m1.py"])]}, tarefas=2)
+        self.assertIn("m1.py, linha 2: CPF", self.relatorio())
+
+    def test_falha_do_revisor_depois_de_liberar_nao_programa_de_novo(self):
+        self.comecar({"construir-t1": [com(AWS)], "construir-t1-revisao": [{"codigo": 1, "bruto": "x"}, {"codigo": 1, "bruto": "x"}, {}]}, tarefas=1)
+        self.s("continuar", "--aceitar-sensiveis")
+        self.assertIn("Receber?", self.s("continuar"))
+        self.assertEqual(self.quantas("construir-t1"), 3)
+
+    def test_liberar_o_codigo_nao_libera_o_recado(self):
+        self.comecar({"construir-t1": [com(AWS)]}, tarefas=1)
+        self.assertIn("recado", self.s("continuar", "--aceitar-sensiveis", "--orientacao", f"use {OUTRA}", ok=False))
+        self.assertTrue(self.progresso()["tarefas"][0]["barrados"])
 
     def test_relatorio_sem_achados_nao_tem_a_secao(self):
         self.comecar(tarefas=1)

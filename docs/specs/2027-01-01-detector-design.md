@@ -1,6 +1,6 @@
 # Detector de dados sensíveis e mapa de acessos
 
-Situação: aguardando aprovação.
+Situação: aprovado e programado em 2027-01-01. A última seção lista o que mudou durante a programação.
 
 ## Intenção
 
@@ -99,6 +99,15 @@ Para o mapa, a alternativa era um arquivo YAML próprio, como no aide. Uma tabel
 - Trocar o valor de volta nos documentos: os marcadores ficam.
 - Regras configuráveis por projeto. Entram se houver alarme falso de verdade.
 - Avaliação das squads com casos conhecidos: fica para outro desenho.
+
+## O que mudou ao programar
+
+- A numeração dos marcadores continua de um comando para o outro e respeita os que já estão no texto. Sem isso, duas pessoas poderiam ser o mesmo `[CPF-1]`.
+- Cartão sem separador só conta com a palavra "cartão" ou "card" por perto: 10% dos números de 16 dígitos passam na conta do dígito.
+- Senha em URL de servidor local (`localhost`) não dispara aviso.
+- Antes do commit, o motor confere também o nome dos arquivos. Arquivo que não é texto é varrido só em busca de chaves e listado no relatório como não conferido.
+- O relatório junta os achados de cada tarefa, porque o que uma grava e outra apaga continua no histórico.
+- Resumos, pendências, motivos e títulos escritos por agentes têm os valores trocados por marcadores antes de ir para a tela, o estado ou a mensagem do commit.
 
 ## Testes
 

@@ -32,14 +32,20 @@ def _privada(valor):
     return re.search(r"[A-Za-z0-9+/=]{40}", valor)
 
 
-FICTICIAS = {"senha", "password", "passwd", "pass", "pwd", "secret", "changeme", "example", "exemplo"}
-VARIAVEL = re.compile(r"\$\{.*\}|\$\(.*\)|\$[A-Z_][A-Z0-9_]*|\$[a-z_]+|\{.*\}|%s|%\(\w+\)s|\*+|x+|\.+|\[.*\]")
+FICTICIAS = re.compile(
+    r"(?:(?:my|your|minha|sua|some|example|exemplo)[_-]?)?(?:secret[_-]?)?(?:senha|password|passwd|pass|pwd|secret|segredo)|"
+    r"changeme|example|exemplo|redacted|removed|removida|masked|hidden|filtered", re.I)
+VARIAVEL = re.compile(r"[$#]?\{.*\}|\$\(.*\)|\$[A-Z_][A-Z0-9_]*|\$[A-Za-z_]+|%[a-z]|%\(\w+\)s|%[A-Za-z_]+%|\*+|x+|\.+|\[.*\]")
+COMUNS = {"postgres", "root", "admin", "mysql", "redis", "guest", "dev", "test", "teste"}
 
 
 def _senha(m):
     usuario, senha, servidor = m.group("usuario"), m.group("valor"), m.group("servidor")
-    local = "." not in servidor or servidor.startswith("127.")
-    return not (senha.lower() in FICTICIAS or VARIAVEL.fullmatch(senha) or (senha == usuario and local))
+    if FICTICIAS.fullmatch(senha) or VARIAVEL.fullmatch(senha):
+        return False
+    if servidor in ("localhost", "0.0.0.0", "host.docker.internal") or servidor.startswith("127."):
+        return False  # só funciona na máquina de quem desenvolve
+    return "." in servidor or senha not in COMUNS | {usuario}
 
 
 def _digitos(valor):
@@ -65,32 +71,45 @@ def _no_valor(f):
     return lambda m: f(m.group("valor"))
 
 
+# Em logs, o valor pode vir colado em uma quebra escapada (\n), em um código de cor (\x1b[31m) ou de URL (%3D).
+COLADO = r"(?<=\\[nrtbf])|(?<=[\[;\d]\dm)|(?<=\[m)|(?<=%[0-9A-Fa-f]{2})"
+INICIO = rf"(?:(?<![\w.+\\-])|(?<=\\)(?![nrtbf])|{COLADO})"
+FIM_PEM = r"-----END (?:[A-Z]{1,12} ){0,2}PRIVATE KEY(?: BLOCK)?-----"
+CARTAO = (r"(?P<valor>(?:[2-6]\d{3}(?P<s>SEP)\d{4}(?P=s)\d{4}(?P=s)\d{4}|3[47]\d\d(?P<t>SEP)\d{6}(?P=t)\d{5}))"
+          r"(?![A-Za-z0-9_-]|\.\d|[ -]\d{4}(?!\d))")
+
 REGRAS = [
     _regra("chave privada", "segredo", "CHAVE",
            r"(?P<valor>-----BEGIN (?:[A-Z]{1,12} ){0,2}PRIVATE KEY(?: BLOCK)?-----"
-           r"(?:(?:(?!-----BEGIN )[\s\S]){1,20000}?-----END (?:[A-Z]{1,12} ){0,2}PRIVATE KEY(?: BLOCK)?-----|[A-Za-z0-9+/=\s\\]{1,20000}))",
+           rf"(?:(?:(?!-----BEGIN )[\s\S]){{1,20000}}?{FIM_PEM}|(?:(?:\s|\\[nr]){{1,4}}[A-Za-z0-9+/=]{{20,5000}}){{1,400}}))",
            _no_valor(_privada)),
-    _regra("chave da AWS", "segredo", "CHAVE", r"(?<![A-Za-z0-9])(?P<valor>A(?:KI|SI)A[A-Z0-9]{16})(?![A-Za-z0-9])", _no_valor(_variado)),
+    _regra("chave da AWS", "segredo", "CHAVE", r"(?:(?<![A-Z0-9])|(?<=%[0-9A-F]{2}))(?P<valor>A(?:KI|SI)A[A-Z0-9]{16})(?![A-Za-z0-9])", _no_valor(_variado)),
     _regra("chave da AWS", "segredo", "CHAVE",
-           r"secret_?access_?key[\"'\\]{0,3}\s{0,5}[=:]\s{0,5}[\"'\\]{0,3}(?P<valor>[A-Za-z0-9/+]{40})(?![A-Za-z0-9/+=])",
+           r"(?:secret[_ -]?access|aws[_ -]?secret)[_ -]?key[\"'\\]{0,3}\s{0,5}[=:]\s{0,5}[\"'\\]{0,3}(?P<valor>[A-Za-z0-9/+]{40})(?![A-Za-z0-9/+=])",
            lambda m: _variado(m.group("valor")) and not m.group("valor").endswith("EXAMPLEKEY"), re.I),
-    _regra("chave do GitHub", "segredo", "CHAVE", r"(?<![A-Za-z0-9])(?P<valor>gh[pousr]_[A-Za-z0-9]{36,255}|github_pat_\w{60,255})", _no_valor(_variado)),
-    _regra("chave da Anthropic", "segredo", "CHAVE", r"(?<![A-Za-z0-9])(?P<valor>sk-ant-[\w-]{20,255})", _no_valor(_variado)),
-    _regra("chave da OpenAI", "segredo", "CHAVE", r"(?<![A-Za-z0-9-])(?P<valor>sk-(?!ant-)[\w-]{32,255})", _no_valor(_openai)),
-    _regra("chave do Google", "segredo", "CHAVE", r"(?<![A-Za-z0-9])(?P<valor>AIza[\w-]{35})(?![\w-])", _no_valor(_variado)),
+    _regra("chave do GitHub", "segredo", "CHAVE", r"(?P<valor>gh[pousr]_[A-Za-z0-9]{36,255}|github_pat_\w{60,255})", _no_valor(_variado)),
+    _regra("chave da Anthropic", "segredo", "CHAVE", r"(?P<valor>sk-ant-[\w-]{20,255})", _no_valor(_variado)),
+    _regra("chave da OpenAI", "segredo", "CHAVE",  # começa pelo texto fixo, que é rápido de achar, e só depois olha para trás
+           r"(?P<valor>sk-(?:(?<![\w.+\\-]sk-)|(?<=\\[nrtbf]sk-)|(?<=[\[;\d]\dmsk-)|(?<=\[msk-)|(?<=%[0-9A-Fa-f]{2}sk-))(?!ant-)[\w-]{32,255})", _no_valor(_openai)),
+    _regra("chave do Google", "segredo", "CHAVE", r"(?P<valor>AIza[\w-]{35})(?![\w-])", _no_valor(_variado)),
     _regra("chave do Slack", "segredo", "CHAVE",
-           r"(?<![A-Za-z0-9])(?P<valor>xox[abeoprs]-[A-Za-z0-9-]{20,255}|https://hooks\.slack\.com/services/T\w{6,20}/B\w{6,20}/\w{20,40})",
+           r"(?P<valor>(?:xox[abeoprs]|xapp)-[A-Za-z0-9-]{20,255}|https://hooks\.slack\.com/services/T\w{6,20}/B\w{6,20}/\w{20,40})",
            _no_valor(_variado)),
+    # A senha vai até o último @ antes do servidor. Só número seguido de / ? , é a porta, e não uma senha.
     _regra("senha em URL", "segredo", "SENHA",
-           r"(?<![A-Za-z0-9+.-])[A-Za-z][A-Za-z0-9+.-]{1,20}://(?P<usuario>[^\s:/@\"'<>]{0,100}):(?P<valor>[^\s/@\"'<>]{1,200})@(?P<servidor>[\w.-]{1,255})",
+           r"://(?P<usuario>[^\s:/@\"'<>\\]{0,100}):(?!\d{1,5}[/?#,;&)\]|])"
+           r"(?P<valor>[^\s/?\"'<>\\]{1,200}|[^\s@\"'<>\\]{1,200})@(?P<servidor>[A-Za-z0-9_.-]{1,255})",
            _senha),
-    _regra("CPF", "pessoal", "CPF", r"(?<!\d)(?<!\d[.-])(?P<valor>\d{3}\.\d{3}\.\d{3}-\d{2})(?!\d)", _no_valor(_cpf)),
+    _regra("CPF", "pessoal", "CPF", r"(?<!\d)(?<!\d\.)(?P<valor>\d{3}\.\d{3}\.\d{3}-\d{2})(?!\d)", _no_valor(_cpf)),
     _regra("CPF", "pessoal", "CPF", r"cpf[^\d\n]{0,20}(?P<valor>\d{3}\.?\d{3}\.?\d{3}-?\d{2})(?!\d)", _no_valor(_cpf), re.I),
-    _regra("cartão", "pessoal", "CARTAO",
-           r"(?<![\w.-])(?P<valor>[2-6]\d{3}(?P<s>[ -]?)\d{4}(?P=s)\d{4}(?P=s)\d{4}|3[47]\d\d(?P<t>[ -]?)\d{6}(?P=t)\d{5})(?![\w-]|\.\d)",
-           _no_valor(_cartao)),
+    # Um número de 16 dígitos passa na conta do cartão em 10% dos casos: junto, só conta com a palavra por perto.
+    _regra("cartão", "pessoal", "CARTAO", rf"(?:(?<![A-Za-z0-9_.-])|{COLADO})(?<!\d{{4}}[ -])" + CARTAO.replace("SEP", "[ -]"), _no_valor(_cartao)),
+    _regra("cartão", "pessoal", "CARTAO", r"(?:cart[aã]o|card)[^\d\n]{0,20}" + CARTAO.replace("SEP", "[ -]?"), _no_valor(_cartao), re.I),
 ]
-EMAIL = _regra("e-mail", "contato", "EMAIL", r"(?<![\w.+-])(?P<valor>[\w.+-]{1,64}@[\w-]{1,63}(?:\.[\w-]{1,63}){1,5})", lambda m: True)
+ARQUIVOS = re.compile(r"\.(?:png|jpe?g|gif|svg|webp|ico|css|js|ts|json|html?)$", re.I)
+EMAIL = _regra("e-mail", "contato", "EMAIL", INICIO + r"(?P<valor>[\w.+-]{1,64}@(?:[\w-]{1,63}\.){1,5}[A-Za-z]{2,24})(?![\w-])",
+               lambda m: not ARQUIVOS.search(m.group("valor")))  # logo@2x.png
+MARCADOR = re.compile(r"\[(CPF|CARTAO|CHAVE|SENHA|EMAIL)-(\d{1,6})\]")
 
 
 def achar(texto, emails=False):
@@ -111,21 +130,27 @@ def achar(texto, emails=False):
     return achados
 
 
-def mascarar(textos, usados=None):
+def mascarar(textos, usados=None, emails=True):
     """Troca os valores por marcadores. O mesmo valor recebe o mesmo marcador em todos os textos.
 
-    `usados` guarda o último número de cada marcador: quem o repassa não dá a duas pessoas o mesmo [CPF-1].
+    `usados` guarda o último número de cada marcador. Ele e os marcadores que já estão nos textos
+    evitam que duas pessoas recebam o mesmo [CPF-1].
     """
     usados = {} if usados is None else usados
-    por_texto = [achar(t, emails=True) for t in textos]
+    for texto in textos:
+        for marcador, n in MARCADOR.findall(texto):
+            usados[marcador] = max(usados.get(marcador, 0), int(n))
+    por_texto = [achar(t, emails) for t in textos]
     marcas, contagem = {}, Counter()
     for a in (a for achados in por_texto for a in achados):
         if (a.marcador, a.valor) not in marcas:
             usados[a.marcador] = usados.get(a.marcador, 0) + 1
             marcas[a.marcador, a.valor] = a, f"[{a.marcador}-{usados[a.marcador]}]"
-    # O mesmo valor pode aparecer de novo sem o contexto que o denunciou.
-    conhecidos = {v: par for (m, v), par in marcas.items() if m in ("CPF", "CHAVE", "SENHA") and len(v) >= 8}
-    soltos = re.compile("|".join([r"(?<!\d)\d{11}(?!\d)"] + [re.escape(v) for v in sorted(conhecidos, key=len, reverse=True) if not v.isdigit()]))
+    # O mesmo valor pode aparecer de novo sem o contexto que o denunciou. Senha que é só uma palavra fica: estragaria o texto.
+    conhecidos = {v: par for (m, v), par in marcas.items()
+                  if m == "CPF" or (m == "CHAVE" and len(v) == 40) or (m == "SENHA" and len(v) >= 8 and not v.isalpha())}
+    senhas = [rf"(?<!\w){re.escape(v)}(?!\w)" for v, (a, _) in conhecidos.items() if a.marcador == "SENHA"]
+    soltos = re.compile("|".join([r"(?<!\d)\d{11}(?!\d)", r"(?<![A-Za-z0-9/+])[A-Za-z0-9/+]{40}(?![A-Za-z0-9/+=])", *senhas]))
 
     def trocar(trecho):
         def troca(m):
@@ -145,6 +170,11 @@ def mascarar(textos, usados=None):
             fim = a.fim
         prontos.append("".join(partes + [trocar(texto[fim:])]))
     return prontos, dict(contagem)
+
+
+def limpar(texto):
+    """Para o que o motor repete em mensagens, estado e commits. E-mails ficam."""
+    return mascarar([texto], emails=False)[0][0]
 
 
 def abrir(dados):

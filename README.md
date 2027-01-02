@@ -343,14 +343,14 @@ Erro: há dados sensíveis, e nada foi enviado.
 | `--mascarar` | Troca os valores, e também os e-mails, por marcadores como `[CPF-1]`. O mesmo cliente mantém o mesmo marcador naquele comando. O arquivo original não muda |
 | `--aceitar-sensiveis` | Envia como está. Na conversa, o Claude precisa da sua confirmação |
 
-Na `construcao`, uma chave no código novo devolve a tarefa antes do commit. CPF e cartão só geram um aviso no relatório, porque testes costumam usar números fictícios. Se um documento à espera da sua aprovação tiver algum desses dados, a squad avisa.
+Na `construcao`, uma chave no código novo devolve a tarefa antes do commit. CPF e cartão só geram um aviso no relatório, porque testes costumam usar números fictícios. O relatório também lista os arquivos que não são texto. Se um documento à espera da sua aprovação tiver algum desses dados, a squad avisa.
 
 **O detector reduz enganos, mas não garante que um texto está limpo.** Ele não confere:
 
 - o que você cola direto na conversa, que já foi enviado ao modelo;
 - os arquivos do projeto que os agentes leem;
 - PDF, planilha, imagem e arquivo compactado, que passam com um aviso;
-- nomes, endereços, telefones, senhas soltas e CPF sem pontuação longe da palavra "cpf".
+- nomes, endereços, telefones, senhas soltas ou de servidor local, e CPF ou cartão sem pontuação e sem a palavra "cpf" ou "cartão" por perto.
 
 ### O que os agentes podem fazer
 

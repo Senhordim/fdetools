@@ -27,7 +27,7 @@ class TestAchar(unittest.TestCase):
 
     def test_acha_senha_em_url(self):
         for texto in ("postgres://app:s3nh4F0rte@db.cliente.com/x", "redis://:s3nh4F0rte@10.0.0.1", "https://u:p%40ss1@h.com",
-                      "postgres://app:app@db.cliente.com"):
+                      "postgres://app:app@db.cliente.com", "postgres://app:postgres@db.cliente.com"):
             self.assertEqual(tipos(texto), ["senha em URL"], texto)
 
     def test_ignora_exemplos_e_variaveis(self):
@@ -42,12 +42,49 @@ class TestAchar(unittest.TestCase):
         self.assertEqual(tipos(f"cliente {CPF}."), ["CPF"])
         for texto in ("cpf=52998224725", '"cpf_cliente": "52998224725"', "CPF do titular: 529982247-25", "/cpf/52998224725"):
             self.assertEqual(tipos(texto), ["CPF"], texto)
-        for n in (CARTAO, CARTAO.replace(" ", ""), CARTAO.replace(" ", "-"), "3782 822463 10005"):
-            self.assertEqual(tipos(f"pago com {n}"), ["cartão"], n)
+        self.assertEqual(tipos(f"pedido 15-{CPF}"), ["CPF"])
+        junto = CARTAO.replace(" ", "")
+        for texto in (f"pago com {CARTAO}", f"nº{CARTAO}", CARTAO.replace(" ", "-"), "3782 822463 10005", f"cartão: {junto}", f'"card_number":"{junto}"'):
+            self.assertEqual(tipos(texto), ["cartão"], texto)
+
+    def test_acha_depois_de_quebra_escapada_cor_ou_codigo_de_url(self):
+        casos = [(v, tipo) for tipo, vs in CHAVES.items() for v in vs] + [
+            ("postgres://app:s3nh4F0rte@db.com", "senha em URL"), (CARTAO, "cartão"), (CPF, "CPF")]
+        for valor, tipo in casos:
+            for antes in ("erro\\n", "x\\t", "\x1b[32m", "\\u001b[1;31m", "\x1b[m", "a%3D"):
+                texto = f'{{"msg":"{antes}{valor}\\n"}}'
+                self.assertEqual(tipos(texto), [tipo], texto)
+                self.assertNotIn(valor, mascarar([texto])[0][0])
+
+    def test_acha_outros_nomes_do_segredo_da_aws_e_app_do_slack(self):
+        for texto in (f"aws_secret_key = {CORPO}", f"Secret access key: {CORPO}"):
+            self.assertEqual(tipos(texto), ["chave da AWS"], texto)
+        self.assertEqual(tipos("xapp-" + "1-A0123-" + CORPO), ["chave do Slack"])
+
+    def test_senha_em_url_com_arroba_ou_barra(self):
+        for senha in ("Ab@cd!Xy9", "Minh@Senha2024", "Ab/cd9xK2", "a#b?c1"):
+            t = f"mysql://app:{senha}@db.cliente.com/x"
+            self.assertEqual(mascarar([t])[0], ["mysql://app:[SENHA-1]@db.cliente.com/x"], senha)
+        self.assertEqual(mascarar(["redis://:Ab1@h1.com/0,redis://:Cd2@h2.com/0"])[0], ["redis://:[SENHA-1]@h1.com/0,redis://:[SENHA-2]@h2.com/0"])
+
+    def test_ignora_variaveis_exemplos_locais_e_portas(self):
+        for texto in ("postgres://u:#{senha}@h.com", "postgres://u:%v@h.com", "postgres://u:$DbPass@h.com", "postgres://u:%PASS%@h.com",
+                      "postgres://app:postgres@localhost", "postgres://postgres:mysecretpassword@localhost:5432", "x://user:your_password@h.com",
+                      "x://user:REDACTED@h.com", "http://app.x.com:8080?email=ana@x.com", "http://h.com:80,ana@x.com",
+                      '{"m":"http://h.com:80\\nana@x.com"}', "postgres://root:root@db:5432"):
+            self.assertEqual(tipos(texto), [], texto)
+
+    def test_nota_fiscal_e_ids_longos_nao_sao_cartao(self):
+        import random
+        sorteio = random.Random(1)
+        for _ in range(3000):
+            chave = "35" + "".join(sorteio.choices("0123456789", k=42))
+            texto = " ".join(chave[i:i + 4] for i in range(0, 44, 4)) + f" id={chave[:16]} {chave}"
+            self.assertEqual(tipos(texto), [], texto)
 
     def test_ignora_numeros_parecidos(self):
         for texto in ("529.982.247-26", "111.111.111-11", "pedido 52998224725", "cpf: 12345678900", "4539 1488 0343 6468",
-                      "1700000000000000", "id-4539148803436467-x", "a4539148803436467", "0.4539148803436467",
+                      "1700000000000000", "id-4539148803436467-x", "4539148803436467", "a4539148803436467", "0.4539148803436467",
                       "11.222.333/0001-81", "(71) 99999-8888", "ana@cliente.com"):
             self.assertEqual(tipos(texto), [], texto)
 
@@ -61,9 +98,9 @@ class TestAchar(unittest.TestCase):
 
     def test_linhas_enormes_nao_travam(self):
         for pedaco in ("a", "a.", "1", "1 ", "a-b:", "cpf", "sk-", "-----BEGIN PRIVATE KEY-----", "a://b:", "a@", "4539 "):
-            inicio = time.monotonic()
+            inicio = time.process_time()
             achar(pedaco * (3_000_000 // len(pedaco)), emails=True)
-            self.assertLess(time.monotonic() - inicio, 8, pedaco)
+            self.assertLess(time.process_time() - inicio, 8, pedaco)
 
 
 class TestMascarar(unittest.TestCase):
@@ -80,6 +117,31 @@ class TestMascarar(unittest.TestCase):
     def test_segredo_repetido_sem_o_contexto_tambem_sai(self):
         t = mascarar([f"aws_secret_access_key={CORPO}\nusando {CORPO}\nredis://:s3nh4F0rte@h.com s3nh4F0rte"])[0][0]
         self.assertEqual(t, "aws_secret_access_key=[CHAVE-1]\nusando [CHAVE-1]\nredis://:[SENHA-1]@h.com [SENHA-1]")
+
+    def test_versoes_de_pacote_e_imagens_nao_sao_email(self):
+        t = "lodash@4.17.21 react-dom@18.2.0 logo@2x.png"
+        self.assertEqual(mascarar([t])[0], [t])
+
+    def test_email_depois_de_quebra_escapada(self):
+        self.assertEqual(mascarar(['"oi\\nana@x.com e ana@x.com"'])[0], ['"oi\\n[EMAIL-1] e [EMAIL-1]"'])
+
+    def test_senha_que_e_palavra_comum_nao_troca_o_resto(self):
+        t = "postgresql://app:postgres@db.cliente.com/x usa postgresql e postgres"
+        self.assertEqual(mascarar([t])[0], [t.replace(":postgres@", ":[SENHA-1]@")])
+
+    def test_numeracao_segue_os_marcadores_que_ja_estao_no_texto(self):
+        self.assertEqual(mascarar(["[CPF-3] pagou", f"{CPF} nao"])[0], ["[CPF-3] pagou", "[CPF-4] nao"])
+
+    def test_chave_cortada_nao_leva_o_texto_seguinte(self):
+        t = mascarar([PRIVADA.split("\n-----END")[0] + "\npedido criado com sucesso\nfim"])[0][0]
+        self.assertEqual(t, "[CHAVE-1]\npedido criado com sucesso\nfim")
+
+    def test_muitas_chaves_diferentes_nao_travam(self):
+        import random
+        sorteio = random.Random(1)
+        t = "\n".join("AKIA" + "".join(sorteio.choices("ABCDEFGHJKLMNPQRSTUVWXYZ234567", k=16)) + " x" * 300 for _ in range(4000))
+        inicio = time.process_time(); mascarar([t])
+        self.assertLess(time.process_time() - inicio, 8)
 
     def test_nada_sobra_depois_de_mascarar(self):
         tudo = "\n".join([v for vs in CHAVES.values() for v in vs] + [PRIVADA, CPF, CARTAO, "redis://:s3nh4F0rte@h.com", "a@b.com"])

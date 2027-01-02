@@ -114,6 +114,20 @@ class TestAcessos(ComWorkspace):
     def test_celulas_vazias_sem_espaco(self):
         self.assertIn("API  [dono a confirmar] sem data", self.resumo("|API|||pendente|||"))
 
+    def test_formas_comuns_de_escrever_a_tabela(self):
+        s = self.resumo("| API | x | Ana | **pendente** | — |\n", self.CABECALHO.replace("Sistema", "Sistemas").replace("Acesso", "Acessos"))
+        self.assertIn("API  [Ana] sem data", s); self.assertNotIn("ATENÇÃO", s)
+        self.assertIn("API  [Ana] sem data", self.resumo("API | Ana | pendente", "Sistema | Dono | Acesso\n---|---|---\n"))
+
+    def test_exemplos_em_comentario_ou_bloco_de_codigo_nao_contam(self):
+        for abre, fecha in (("```\n", "\n```"), ("<!--\n", "\n-->")):
+            self.assertNotIn("ACESSOS", self.resumo("| API | x | Ana | pendente | - | |" + fecha, abre + self.CABECALHO))
+
+    def test_projeto_fora_de_utf8_nao_derruba_o_resumo(self):
+        self.fde("acao", "add", "ligar")
+        (self.registros / "projeto.md").write_bytes("# situação\n".encode("latin-1"))
+        self.assertIn("ligar", self.fde("resumo")); self.assertIn("ligar", self.fde("sessao"))
+
     def test_data_no_futuro(self):
         self.assertIn("API  [Ana] desde 2027-02-01", self.resumo("| API | x | Ana | pendente | 2027-02-01 | |"))
 

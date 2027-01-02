@@ -188,6 +188,9 @@ def cmd_continuar(a):
             raise Erro(f"Já foram gastos US$ {e.custo():.2f}. Informe um limite maior: {FDE} continuar --limite VALOR")
         if a.orientacao and not any(e.progresso(i) for i in _construtores(e.definicao)):
             raise Erro("A orientação é para o programador, e a construção ainda não começou.")
+        if a.aceitar_sensiveis and a.orientacao and sensiveis.achar(a.orientacao) and any(
+                construcao.tem_barrados(e, i) for i in _construtores(e.definicao)):
+            raise Erro("O recado também tem dados sensíveis, e aceitar vale só para o código já apontado. Tire-os do recado.")
         liberados = construcao.liberar_sensiveis(e, bool(a.orientacao)) if a.aceitar_sensiveis else 0
         if a.aceitar_sensiveis and not liberados and not a.orientacao:
             raise Erro("Não há nenhum dado sensível esperando para aceitar.")

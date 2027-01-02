@@ -9,6 +9,7 @@ import time
 from dataclasses import dataclass, field
 from tempfile import TemporaryFile
 
+import sensiveis
 from definicao import ancestrais, dependentes, plano_em_texto, plano_invalido
 from nucleo import BASE, RAIZ, REGISTROS
 
@@ -214,10 +215,10 @@ def _interpretar(codigo, saida, erros, campos):
         custo, sessao = r.get("total_cost_usd") or 0, r.get("session_id") or ""
     except (json.JSONDecodeError, AttributeError, IndexError):
         detalhe = (erros.strip() or saida.strip())[-500:]
-        return Resultado(False, erro=f"O Claude Code terminou com código {codigo} e resposta ilegível: {detalhe}")
+        return Resultado(False, erro=f"O Claude Code terminou com código {codigo} e resposta ilegível: {sensiveis.limpar(detalhe)}")
 
     def falha(texto):
-        return Resultado(False, erro=texto, custo_usd=custo, session_id=sessao)
+        return Resultado(False, erro=sensiveis.limpar(texto), custo_usd=custo, session_id=sessao)
 
     if r.get("is_error"):
         return falha(f"O Claude Code informou um erro: {r.get('result') or r.get('subtype')}")
@@ -229,4 +230,18 @@ def _interpretar(codigo, saida, erros, campos):
         return falha("A resposta do agente veio incompleta.")
     if not dados.get("documento", "ok").strip():
         return falha("O agente devolveu um documento vazio.")
-    return Resultado(True, dados, custo_usd=custo, session_id=sessao)
+    return Resultado(True, _sem_valores(dados), custo_usd=custo, session_id=sessao)
+
+
+def _sem_valores(dados):
+    """Resumos, avisos e títulos vão para a tela, o estado e os commits: um segredo citado ali se espalharia."""
+    dados = dict(dados)
+    if "resumo" in dados:
+        dados["resumo"] = sensiveis.limpar(dados["resumo"])
+    for campo in ("pendencias", "motivos"):
+        if campo in dados:
+            dados[campo] = [sensiveis.limpar(x) if isinstance(x, str) else x for x in dados[campo]]
+    if "tarefas" in dados:
+        dados["tarefas"] = [{**t, "titulo": sensiveis.limpar(t["titulo"])} if isinstance(t, dict) and isinstance(t.get("titulo"), str) else t
+                            for t in dados["tarefas"]]
+    return dados
